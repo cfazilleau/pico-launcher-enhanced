@@ -757,7 +757,7 @@ Upstream files touched:
 
 ### Deleting themes
 
-In the theme selector, a trash button at the bottom of the app bar deletes the highlighted theme's folder after a confirmation that names the theme and its folder. The theme in use, `material` and `raspberry` can't be deleted. The folder is read in full first and nothing is deleted when anything looks wrong: a read-only file, too deep or too many entries, a name that can't be read back, or a damaged folder link. Then `theme.json` goes first, the rest one entry at a time with every path checked to be inside the folder, and the selector starts again on the theme that took its place.
+In the theme selector, a trash button at the bottom of the app bar deletes the highlighted theme's folder after a confirmation that names the theme and its folder. The theme in use, `material`, `raspberry` and `dsbios` can't be deleted. The folder is read in full first and nothing is deleted when anything looks wrong: a read-only file, too deep or too many entries, a name that can't be read back, or a damaged folder link. Then `theme.json` goes first, the rest one entry at a time with every path checked to be inside the folder, and the selector starts again on the theme that took its place.
 
 - **Commits:** `7883afa`, `6de7ef2`, `da2e05b`, `caf3a66`, `3199e3b`, `9a5e88a`
 - **Upstream:** None found.
@@ -865,6 +865,42 @@ Upstream files touched:
 New files:
 
 - `arm9/source/themes/ThemeColorOverrides.h`
+
+</details>
+
+### DS BIOS theme type
+
+A `dsbios` theme type draws the Nintendo DS home screen on the top screen in code: an analog clock, a month calendar, a status bar with the console's user name, time and date, and a game title box. It ships no bitmaps; a `theme.json` is the whole theme, and the bundled `dsbios` theme can't be deleted from the selector. The bottom screen is Material's.
+
+- **Upstream:** None found.
+- **Settings and data:** `"type": "dsbios"` in `theme.json`; the bundled theme is `_pico/themes/dsbios`.
+- **Notes:** Ported from `d12f0f7`, with its follow-ups `1842bdc` (cartridge icon for other systems' ROMs) and `f964063`, in [djaysan/pico-launcher-dsbios](https://github.com/djaysan/pico-launcher-dsbios). Adapted to this fork: no `pureBlack`, no top-left game count, and the game markers keep their pill in the title box. The look is a rebuild of Lohkas's DS BIOS launcher. `tools/dsbios-calendar-test.cpp` checks the calendar's date arithmetic on a PC.
+
+<details><summary>Files: 5 upstream, 13 new</summary>
+
+Upstream files touched:
+
+- `arm9/source/settings/ThemeFolderRules.h`
+- `arm9/source/themes/ThemeFactory.cpp`
+- `arm9/source/themes/ThemeInfoFactory.thumb.cpp`
+- `arm9/source/themes/ThemeType.h`
+- `docs/Themes.md`
+
+New files:
+
+- `_pico/themes/dsbios/preview.bin`
+- `_pico/themes/dsbios/theme.json`
+- `arm9/source/romBrowser/Theme/DsBios/DsBiosRomBrowserViewFactory.h`
+- `arm9/source/romBrowser/Theme/DsBios/DsBiosThemeFileIconFactory.h`
+- `arm9/source/themes/dsbios/DsBiosCalendar.h`
+- `arm9/source/themes/dsbios/DsBiosMainBackground.cpp`
+- `arm9/source/themes/dsbios/DsBiosMainBackground.h`
+- `arm9/source/themes/dsbios/DsBiosSubBackground.cpp`
+- `arm9/source/themes/dsbios/DsBiosSubBackground.h`
+- `arm9/source/themes/dsbios/DsBiosTheme.cpp`
+- `arm9/source/themes/dsbios/DsBiosTheme.h`
+- `docs/images/DsBios.png`, `docs/images/DsBiosGrid.png`
+- `tools/dsbios-calendar-test.cpp`
 
 </details>
 

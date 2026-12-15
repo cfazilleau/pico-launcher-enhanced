@@ -33,7 +33,7 @@ Everything upstream Pico Launcher offers (display modes, [custom icons, banners 
 - **Play time** counted while you play, with Pico Loader Enhanced and its in-game exit: per game in the favorites and statistics panels, and the total in statistics
 - **Game deletion**: from the menu, with confirmation; removes the ROM and, for a DS or GBA game, its save; a DS game's extra saves go too
 - **ROMs run by an emulator count as games**: GB, SNES or any ROM opened through a file association can be marked, deleted and picked at random; see [FileAssociations.md](docs/FileAssociations.md)
-- **Theme deletion**: from the theme selector, with confirmation; the theme in use and the two that come with the launcher are kept
+- **Theme deletion**: from the theme selector, with confirmation; the theme in use and the three that come with the launcher are kept
 - **A saves folder**: set `"saveLocation": "saves"` in `settings.json` and DS saves live in a `saves` folder next to the games, the layout TWiLight Menu++ uses, so both launchers can share one card; see [Usage.md](docs/Usage.md#settings)
 - **Save slots** for DS games: up to nine extra saves per game, `.sav1` to `.sav9` as TWiLight Menu++ names them; A on a game that has any lets you pick the one to play, with the day each was last played and the name given in PicoDex, and New save in the menu starts the game on a new one; see [Save slots](docs/Enhanced.md#save-slots)
 - **Language per game** with Pico Loader Enhanced: Language in the menu starts the highlighted DS game in another language of its region; see [Game language](docs/Enhanced.md#game-language)
@@ -43,6 +43,7 @@ Everything upstream Pico Launcher offers (display modes, [custom icons, banners 
 - **Game markers on the top screen**: a gold star for the most launched game, a heart for a favorite and a check for a completed one, above the game's icon; a [custom theme](docs/Themes.md) can move or hide them
 - **Per-folder background music**: drop a `bgm.bcstm` inside a folder
 - **Time-of-day theme backgrounds**: optional night variants shown from 20:00 to 6:59
+- **DS BIOS theme**: a `dsbios` theme type that draws the DS home screen in code, with an analog clock, a month calendar and a status bar; see [Themes](docs/Themes.md#ds-bios-type)
 - **Per-file game data**: favorites, completed marks and play stats belong to the ROM file, so two copies of a game never share them
 
 See [Enhanced features](docs/Enhanced.md) for details on each feature.
@@ -155,3 +156,7 @@ Pico Launcher Enhanced:
 - [@BigBrainAFK](https://github.com/BigBrainAFK): save slots for DS games ([#32](https://github.com/rasalopa/pico-launcher-enhanced/pull/32))
 - [@cgimenes](https://github.com/cgimenes): found the causes of blank and mixed up titles and of folders disappearing ([#40](https://github.com/rasalopa/pico-launcher-enhanced/pull/40), [#42](https://github.com/rasalopa/pico-launcher-enhanced/pull/42)), and of display settings opening on the wrong layout ([#43](https://github.com/rasalopa/pico-launcher-enhanced/pull/43))
 - [@Smealm](https://github.com/Smealm): proposed the in-game exit keys ([#51](https://github.com/rasalopa/pico-launcher-enhanced/pull/51))
+
+Ported from other forks:
+
+- [DJaySAN](https://github.com/djaysan/pico-launcher-dsbios): theme color overrides, and the `dsbios` theme type, a rebuild of the DS BIOS look by Lohkas
