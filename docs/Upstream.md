@@ -840,6 +840,34 @@ New files:
 
 </details>
 
+### Theme color overrides
+
+A `theme.json` can set any of the sixteen palette colors in an optional `colors` block, as `"#RRGGBB"` strings, instead of taking all of them from `primaryColor`. Colors left out keep their derived value, and a value that can't be read is ignored. The theme selector uses the overrides too.
+
+- **Upstream:** None found.
+- **Settings and data:** Optional `colors` block in `theme.json`.
+- **Notes:** Ported from `74a845e` in [djaysan/pico-launcher-dsbios](https://github.com/djaysan/pico-launcher-dsbios), without its `pureBlack` option and without its change to custom themes' default text colors. The theme JSON buffer grows from 2 KB to 4 KB.
+
+<details><summary>Files: 9 upstream, 1 new</summary>
+
+Upstream files touched:
+
+- `arm9/source/settings/SettingsProcess.cpp`
+- `arm9/source/themes/Theme.cpp`
+- `arm9/source/themes/Theme.h`
+- `arm9/source/themes/ThemeFactory.cpp`
+- `arm9/source/themes/ThemeInfo.h`
+- `arm9/source/themes/ThemeInfoFactory.thumb.cpp`
+- `arm9/source/themes/custom/CustomTheme.cpp`
+- `arm9/source/themes/custom/CustomTheme.h`
+- `arm9/source/themes/material/MaterialTheme.h`
+
+New files:
+
+- `arm9/source/themes/ThemeColorOverrides.h`
+
+</details>
+
 ## Console support
 
 ### Lid sleep (close the lid to sleep)
