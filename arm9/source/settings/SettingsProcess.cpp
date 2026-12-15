@@ -142,15 +142,16 @@ void SettingsProcess::LoadTheme()
 {
     // The selector is always drawn as a Material theme. A custom theme's own
     // cells and backgrounds could make the one screen where you change it hard
-    // to read. It keeps the active theme's primary color and dark setting, so it
-    // still looks like it, and it has no folder, so it loads no files of its own.
+    // to read. It keeps the active theme's primary color, dark setting and color
+    // overrides, so it still looks like it, and it has no folder, so it loads no files of its own.
     ThemeInfoFactory themeInfoFactory;
     auto activeThemeInfo = themeInfoFactory.CreateFromThemeFolder(_appSettingsService.GetAppSettings().theme);
     std::unique_ptr<ThemeInfo> themeInfo;
     if (activeThemeInfo)
     {
         themeInfo = std::make_unique<ThemeInfo>("", ThemeType::Material, "", "", "",
-            activeThemeInfo->GetPrimaryColor(), activeThemeInfo->GetIsDarkTheme());
+            activeThemeInfo->GetPrimaryColor(), activeThemeInfo->GetIsDarkTheme(),
+            activeThemeInfo->GetColorOverrides());
     }
     else
     {

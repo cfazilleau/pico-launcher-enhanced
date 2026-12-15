@@ -2,6 +2,7 @@
 #include "fat/ff.h"
 #include "core/String.h"
 #include "ITheme.h"
+#include "ThemeColorOverrides.h"
 
 class Theme : public ITheme
 {
@@ -11,10 +12,13 @@ public:
     const MaterialColorScheme& GetMaterialColorScheme() const override { return _materialColorScheme; }
 
 protected:
-    Theme(const TCHAR* folderName, const Rgb<8, 8, 8>& primaryColor, bool darkMode);
+    Theme(const TCHAR* folderName, const Rgb<8, 8, 8>& primaryColor, bool darkMode,
+        const ThemeColorOverrides& colorOverrides);
 
     MaterialColorScheme _materialColorScheme;
 
 private:
+    void ApplyColorOverrides(const ThemeColorOverrides& overrides);
+
     String<TCHAR, 64> _folderName;
 };

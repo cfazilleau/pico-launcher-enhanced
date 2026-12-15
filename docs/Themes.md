@@ -10,6 +10,7 @@ Each theme has a `theme.json` file with information about the theme.
 - **author** - Author of the theme.
 - **primaryColor** - Material Design 3 primary color to use. `r`, `g` and `b` are provided in range 0-255.
 - **darkTheme** - When `true`, a dark Material Design 3 palette will be used.
+- **colors** - Optional. Sets individual palette colors instead of the ones derived from `primaryColor`. See [Color overrides](#color-overrides).
 
 ### Example
 ```json
@@ -24,6 +25,24 @@ Each theme has a `theme.json` file with information about the theme.
         "b": 237
     },
     "darkTheme": true
+}
+```
+
+### Color overrides
+Every color of the palette is derived from `primaryColor` and `darkTheme`, so the accent and the backgrounds always share a hue. A theme whose art needs other colors can set any of them in an optional `colors` block. Each value is a `"#RRGGBB"` hex string (the `#` is optional). A color that is left out, or whose value can't be read, keeps its derived value, so a theme can set one color and leave the others alone.
+
+The colors that can be set are `primary`, `onPrimary`, `secondaryContainer`, `onSecondaryContainer`, `tertiary`, `onTertiary`, `tertiaryContainer`, `onTertiaryContainer`, `surfaceBright`, `inverseOnSurface`, `onSurface`, `onSurfaceVariant`, `mainIconBg`, `surfaceContainerHighest`, `scrim` and `outline`. They apply to both theme types and to the theme selector.
+
+```json
+{
+    "type": "material",
+    "name": "Theme name",
+    "primaryColor": { "r": 230, "g": 200, "b": 40 },
+    "darkTheme": false,
+    "colors": {
+        "primary": "#E6C828",
+        "secondaryContainer": "#FFF4C0"
+    }
 }
 ```
 
@@ -143,6 +162,6 @@ A theme can have an `icon.bmp` file that is shown in the theme list when selecti
 A theme can have a `preview.bin` file that is shown on the top screen in the theme selection screen. It must be a 256x192 pixels 15 bpp bitmap (same format as `topbg.bin` and `bottombg.bin`). When it is not provided, `topbg.bin` is displayed instead. If that does not exist either, nothing is shown on the top screen.
 
 ## Theme selector look
-The theme selector is always drawn as a `material` theme with your theme's `primaryColor` and `darkTheme`, whatever the theme's type, so its list stays readable. Your theme shows through its icon in the list and its preview on the top screen.
+The theme selector is always drawn as a `material` theme with your theme's `primaryColor`, `darkTheme` and `colors`, whatever the theme's type, so its list stays readable. Your theme shows through its icon in the list and its preview on the top screen.
 
 The selector can also delete a theme's folder (see [Deleting themes](Enhanced.md#deleting-themes)). The theme in use and the two that come with the launcher, `material` and `raspberry`, can't be deleted there.

@@ -15,8 +15,9 @@ class MaterialTheme : public Theme
     MaterialRomBrowserViewFactory _romBrowserViewFactory;
     DefaultFontRepository _fontRepository;
 public:
-    MaterialTheme(const TCHAR* folderName, const Rgb<8, 8, 8>& primaryColor, bool darkMode)
-        : Theme(folderName, primaryColor, darkMode)
+    MaterialTheme(const TCHAR* folderName, const Rgb<8, 8, 8>& primaryColor, bool darkMode,
+        const ThemeColorOverrides& colorOverrides)
+        : Theme(folderName, primaryColor, darkMode, colorOverrides)
         , _themeFileIconFactory(&_materialColorScheme, &_fontRepository)
         , _romBrowserViewFactory(&_materialColorScheme, &_fontRepository) { }
 
