@@ -4,7 +4,7 @@ Using themes, the look and feel of Pico Launcher can be customized. Themes are p
 ## JSON file
 Each theme has a `theme.json` file with information about the theme.
 
-- **type** - Type of theme. Currently `material` and `custom` are supported. See below for information about each type.
+- **type** - Type of theme. Currently `material`, `custom` and `dsbios` are supported. See below for information about each type.
 - **name** - The name of the theme.
 - **description** - Description of the theme.
 - **author** - Author of the theme.
@@ -152,6 +152,23 @@ Blend colors are used to fake translucency. They should be set to an approximati
 }
 ```
 
+## DS BIOS type
+![DS BIOS theme in coverflow mode](images/DsBios.png)
+
+The `dsbios` type draws the Nintendo DS home screen: an analog clock, a month calendar, a status bar carrying the console's user name, the time and the date, and a game title box holding the selected game's icon and banner.
+
+Everything is drawn in code at DS pixel scale from the theme's palette, so a `dsbios` theme ships **no bitmaps at all** — a `theme.json` is the entire theme. Use the `colors` block (see [Color overrides](#color-overrides)) to pin the palette; the defaults derive from `primaryColor` like any other type.
+
+The clock hands and the calendar come from the console's real-time clock, and the user name from the console's own system settings. The calendar grid is seven columns by five rows, as on the original; a month that needs a sixth week gives up its first row once the current day passes the fifth, so today is always on screen.
+
+In grid display modes the cover art replaces the clock panel entirely, as it does on Pico Launcher's other themes:
+
+![DS BIOS theme in a grid display mode](images/DsBiosGrid.png)
+
+Because the layout is drawn rather than painted, it is a theme and not a fork: favorites, play stats, recently played and cheats all keep working underneath it.
+
+The look is a rebuild of [Lohkas](https://www.reddit.com/r/flashcarts/)'s DS BIOS theme, which achieved it by hardcoding a modified launcher build rather than as a theme.
+
 ## Background music
 All themes support background music by placing DSP-ADPCM encoded `.bcstm` files in a `bgm` folder inside the theme folder. Looping is supported. When multiple `.bcstm` files are provided, the background music will be selected at random each time Pico Launcher is started.
 
@@ -164,4 +181,4 @@ A theme can have a `preview.bin` file that is shown on the top screen in the the
 ## Theme selector look
 The theme selector is always drawn as a `material` theme with your theme's `primaryColor`, `darkTheme` and `colors`, whatever the theme's type, so its list stays readable. Your theme shows through its icon in the list and its preview on the top screen.
 
-The selector can also delete a theme's folder (see [Deleting themes](Enhanced.md#deleting-themes)). The theme in use and the two that come with the launcher, `material` and `raspberry`, can't be deleted there.
+The selector can also delete a theme's folder (see [Deleting themes](Enhanced.md#deleting-themes)). The theme in use and the three that come with the launcher, `material`, `raspberry` and `dsbios`, can't be deleted there.

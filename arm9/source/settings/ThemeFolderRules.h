@@ -12,7 +12,8 @@ namespace ThemeFolderRules
     ///        next update anyway.
     inline bool IsProtected(const char* folderName)
     {
-        return strcasecmp(folderName, "material") == 0 || strcasecmp(folderName, "raspberry") == 0;
+        return strcasecmp(folderName, "material") == 0 || strcasecmp(folderName, "raspberry") == 0
+            || strcasecmp(folderName, "dsbios") == 0;
     }
 
     /// @brief A name FatFs parses as exactly one path segment with nothing cut
