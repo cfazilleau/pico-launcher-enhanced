@@ -80,7 +80,13 @@ void DsMenuProcess::UpdatePage()
     if (_pageChanged)
     {
         _pageChanged = false;
+        _inputChanged = false;
         DrawPage();
+    }
+    else if (_inputChanged)
+    {
+        _inputChanged = false;
+        DrawInput();
     }
     if (_page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
     {
@@ -795,10 +801,8 @@ const char* DsMenuProcess::GetInputExtension() const
     return extension ? extension : "";
 }
 
-void DsMenuProcess::DrawKeyboard()
+void DsMenuProcess::DrawInput()
 {
-    DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename : DsText::NewFolder),
-        GetDsText(DsText::BackHint), GetDsText(DsText::OkHint));
     _canvas.Fill(16, 26, 224, 20, 0xFFFFFF);
     _canvas.Box(16, 26, 224, 20, DsMenuArt::LINE);
     // the end of the name is what is typed at
@@ -815,6 +819,13 @@ void DsMenuProcess::DrawKeyboard()
     _canvas.Text(22, 33, text, DsMenuArt::INK);
     _canvas.Fill(22 + width, 30, 1, 12, _colors.dark);
     _canvas.Text(24 + width, 33, extension, DsMenuArt::INK_FAINT);
+}
+
+void DsMenuProcess::DrawKeyboard()
+{
+    DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename : DsText::NewFolder),
+        GetDsText(DsText::BackHint), GetDsText(DsText::OkHint));
+    DrawInput();
 
     const char* const* keys = sKeys[_accents ? 2 : IsDsMenuFrench() ? 1 : 0];
     for (int row = 0; row < 4; row++)
@@ -902,6 +913,8 @@ void DsMenuProcess::TypeKey()
         if (_shift)
             makeUpper(letter);
         Type(letter);
+        // the letters on the keys change with it
+        _pageChanged |= _shift;
         _shift = false;
     }
     else if (_item == 0)
@@ -925,7 +938,7 @@ void DsMenuProcess::TypeKey()
 
 void DsMenuProcess::Type(const char* letter)
 {
-    _pageChanged = true;
+    _inputChanged = true;
     if (strlen(_input) + strlen(letter) + strlen(GetInputExtension()) >= sizeof(_input))
     {
         PlaySound(DsMenuSound::Refuse);
@@ -944,7 +957,7 @@ void DsMenuProcess::EraseLetter()
     while (length > 0 && (_input[length] & 0xC0) == 0x80)
         length--;
     _input[length] = 0;
-    _pageChanged = true;
+    _inputChanged = true;
     PlaySound(DsMenuSound::Back);
 }
 

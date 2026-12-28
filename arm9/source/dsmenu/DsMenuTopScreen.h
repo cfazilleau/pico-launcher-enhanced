@@ -1,11 +1,13 @@
 #pragma once
 #include <memory>
 #include "rtcIpc.h"
+#include "gui/OamManager.h"
 #include "Canvas.h"
 #include "DsMenuArt.h"
+#include "TileCache.h"
 
 /// @brief The top screen: the status bar, the clock and the calendar.
-class DsMenuTopScreen
+class alignas(32) DsMenuTopScreen
 {
 public:
     DsMenuTopScreen();
@@ -22,11 +24,22 @@ public:
     void ShowCover(const u8* cover, const u16* palette, const char* title);
     void HideCover();
 
+    /// @brief Shows the wide tile of a game below the clock, or takes it away again
+    ///        with \c nullptr.
+    void ShowPreview(const GameTile* tile, const char* fileName);
+
     void Update();
     void VBlank();
 
 private:
     Canvas _canvas;
+    /// @brief The preview of a game, as sprites.
+    Canvas _preview;
+    OamManager _oam;
+    bool _previewShown = false;
+    bool _previewChanged = false;
+    /// @brief How far it is below its place, in 1/256 pixels.
+    int _previewOffset = 48 * 256;
     DsMenuColors _colors = {};
     bool _drawn = false;
     u32 _framesToClock = 0;
@@ -38,6 +51,7 @@ private:
     bool _coverShown = false;
     char _coverTitle[64];
 
+    void UpdatePreview();
     void DrawFrame();
     void DrawTime();
     void DrawDate();

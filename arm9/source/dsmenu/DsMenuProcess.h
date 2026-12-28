@@ -118,6 +118,7 @@ private:
     /// @brief Whether the saves of _savesGame are shown, or still slide out.
     bool _savesOpen = false;
     u32 _savesGame = GameLibrary::NO_ENTRY;
+    bool _previewShown = false;
     int _savesTop = 0;
     int _savesRow = 0;
     int _savesScroll = 0;
@@ -139,6 +140,8 @@ private:
     int _itemScroll = 0;
     int _keyRow = 0;
     bool _pageChanged = true;
+    /// @brief Whether only the text on the keyboard page has to be drawn again.
+    bool _inputChanged = false;
     bool _shift = false;
     bool _accents = false;
     char _input[INPUT_LENGTH];
@@ -186,8 +189,13 @@ private:
     bool _coverFound = false;
 
     // ---- the frame ----
-    u16 _fadeTable[192 + 8] alignas(32);
+    u16 _fadeTables[2][192 + 16] alignas(32);
+    int _fadeTableToShow = 0;
+    int _fadeTopAmount = -1;
     int _pageFade = 16;
+    /// @brief Whether _page isn't drawn yet, with the one before it still fading out.
+    bool _pageOpening = false;
+    Page _shownPage = Page::Home;
     int _screenFade = 16;
     char _message[96];
     int _messageFrames = 0;
@@ -213,6 +221,7 @@ private:
     void UpdateLibrary();
     void UpdateCover();
     void UpdateTouch();
+    void UpdateFade(int topAmount);
     void DrawOverlay();
     /// @brief Shows a 256x32 part of the overlay: 0 for the buttons, 1 for the message.
     void AddOverlayRow(int row, int y);
@@ -221,6 +230,7 @@ private:
     void Say(const char* text);
     void Say(DsText text) { Say(GetDsText(text)); }
     void OpenPage(Page page);
+    void StartPage();
     void PlaySound(DsMenuSound sound);
     void Leave(ExitTo exitTo);
     void SaveSettings();
@@ -240,6 +250,7 @@ private:
     void InvalidateHome();
     void SnapView();
     void UpdateHome();
+    void UpdatePreview();
     void UpdateRows(int half, int firstRow, int lastRow);
     bool DrawHomeRow(int row);
     bool DrawSaveRow(int row);
@@ -287,6 +298,7 @@ private:
     void DrawMove();
     void MoveToFolder();
     void OpenKeyboard(Operation operation);
+    void DrawInput();
     void DrawKeyboard();
     const char* GetInputExtension() const;
     void HandleKeyboardKeys();

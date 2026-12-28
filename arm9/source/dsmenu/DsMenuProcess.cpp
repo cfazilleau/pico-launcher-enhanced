@@ -34,6 +34,9 @@
 
 /// Where the rows start to fade out.
 #define FADE_START_Y        168
+#define FADE_HEIGHT         24
+
+static u8 sOverlayTiles[OVERLAY_ROW_SIZE * 2 + 256] alignas(32);
 
 DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataService& gameDataService)
     : _appSettingsService(appSettingsService)
@@ -123,7 +126,7 @@ void DsMenuProcess::InitVram()
     mem_setVramAMapping(MEM_VRAM_AB_MAIN_BG_00000);
     mem_setVramBMapping(MEM_VRAM_AB_MAIN_BG_20000);
     mem_setVramCMapping(MEM_VRAM_C_SUB_BG_00000);
-    mem_setVramDMapping(MEM_VRAM_D_LCDC);
+    mem_setVramDMapping(MEM_VRAM_D_SUB_OBJ_00000);
     mem_setVramEMapping(MEM_VRAM_E_MAIN_OBJ_00000);
     mem_setVramFMapping(MEM_VRAM_FG_LCDC);
     mem_setVramGMapping(MEM_VRAM_FG_LCDC);
@@ -140,12 +143,6 @@ void DsMenuProcess::InitVram()
     REG_BG2PD = 256;
     // the bitmap fades into the paper
     REG_BLDCNT = (1 << 2) | (1 << 6) | (1 << 8) | (1 << 13);
-    for (int y = 0; y < 192; y++)
-    {
-        int paper = y < FADE_START_Y ? 0 : ((y - FADE_START_Y + 1) * 16 + 12) / 24;
-        _fadeTable[y] = (16 - paper) | (paper << 8);
-    }
-    DC_FlushRange(_fadeTable, sizeof(_fadeTable));
 
     _oam.Clear();
     _oam.Apply(GFX_OAM_MAIN);
@@ -356,10 +353,17 @@ void DsMenuProcess::OpenPage(Page page)
     _page = page;
     _item = 0;
     _itemScroll = 0;
-    _pageFade = 16;
+    // the old page stays until it has faded to white
+    _pageOpening = true;
+}
+
+/// Gets the canvas ready for a new page, when nothing is to be seen.
+void DsMenuProcess::StartPage()
+{
+    _pageOpening = false;
     _pageChanged = true;
     _canvas.ResetColors();
-    if (page == Page::Home)
+    if (_page == Page::Home)
     {
         _canvas.SetOrigin(0, 0);
         _canvas.Clear(0, 0, 512, 256);
@@ -394,13 +398,13 @@ void DsMenuProcess::Update()
                 Say(error);
             }
         }
-        else if (_launcher.IsReady() && !_exit)
+        else if (_launcher.IsReady() && !_exit && !_pageOpening && _pageFade == 0)
         {
             Leave(ExitTo::Loader);
         }
     }
 
-    if (!_exit && _pageFade < 12)
+    if (!_exit && !_pageOpening && _pageFade < 12)
     {
         UpdateTouch();
         if (_page == Page::Home)
@@ -409,12 +413,19 @@ void DsMenuProcess::Update()
             HandlePageKeys();
     }
 
-    _oam.Clear();
-    if (_page == Page::Home)
-        UpdateHome();
-    else
-        UpdatePage();
-    DrawOverlay();
+    if (_pageOpening && _pageFade == 16)
+        StartPage();
+    if (!_pageOpening)
+    {
+        _oam.Clear();
+        if (_page == Page::Home)
+            UpdateHome();
+        else
+            UpdatePage();
+        DrawOverlay();
+        _shownPage = _page;
+    }
+    UpdatePreview();
     _topScreen.Update();
 }
 
@@ -526,6 +537,29 @@ void DsMenuProcess::UpdateCover()
     });
 }
 
+/// Fades the rows out at the bottom, and at the top as far as something scrolled away
+/// there: at the start of the page nothing is above the buttons.
+void DsMenuProcess::UpdateFade(int topAmount)
+{
+    if (topAmount == _fadeTopAmount)
+        return;
+    _fadeTopAmount = topAmount;
+    // the other one is still being read for the screen
+    _fadeTableToShow ^= 1;
+    u16* table = _fadeTables[_fadeTableToShow];
+    for (int y = 0; y < 192; y++)
+    {
+        int paper = 0;
+        if (y >= FADE_START_Y)
+            paper = ((y - FADE_START_Y + 1) * 16 + 12) / FADE_HEIGHT;
+        else if (y < FADE_HEIGHT)
+            paper = ((FADE_HEIGHT - y) * 16 + 12) / FADE_HEIGHT * topAmount / FADE_HEIGHT;
+        table[y] = (16 - paper) | (paper << 8);
+    }
+    table[192] = 16;
+    DC_FlushRange(table, sizeof(_fadeTables[0]));
+}
+
 /// Four corners around the rectangle, over everything.
 void DsMenuProcess::DrawSelector(const Rect& rect, bool scrolls)
 {
@@ -569,7 +603,18 @@ void DsMenuProcess::DrawOverlay()
             _overlay.Fill(0, OVERLAY_MESSAGE_Y, 256, 192 - MESSAGE_Y, DsMenuArt::INK);
             _overlay.TextCentered(128, OVERLAY_MESSAGE_Y + 6, _message, 0xFFFFFF);
         }
-        AddOverlayRow(1, MESSAGE_Y);
+        // comes up from the edge of the screen and goes back there
+        int moving = std::min(_messageFrames, MESSAGE_FRAMES - 1 - _messageFrames);
+        AddOverlayRow(1, std::max(MESSAGE_Y, 188 - moving * 4));
+    }
+
+    // done here, to have more of the vblank for the rows
+    if (_overlayChanged)
+    {
+        for (int i = 0; i < 8; i++)
+            _overlay.CopyAsTiles(i % 4 * 64, i / 4 * 32, 8, 4, sOverlayTiles + i * 64 * 32);
+        _overlay.CopyAsTiles(0, OVERLAY_SELECTOR_Y, 2, 2, sOverlayTiles + 2 * OVERLAY_ROW_SIZE);
+        DC_FlushRange(sOverlayTiles, sizeof(sOverlayTiles));
     }
 }
 
@@ -592,13 +637,14 @@ void DsMenuProcess::VBlank()
     _oam.Apply(GFX_OAM_MAIN);
 
     int viewX = 0, viewY = 0;
-    if (_page == Page::Home)
+    if (_shownPage == Page::Home)
     {
         viewX = (_viewX + 128) >> 8;
         viewY = (_viewY + 128) >> 8;
         // one value for each line, written while the line before it ends
-        REG_BLDALPHA = _fadeTable[0];
-        dma_ntrSetParams(0, &_fadeTable[1], &REG_BLDALPHA,
+        const u16* fadeTable = _fadeTables[_fadeTableToShow];
+        REG_BLDALPHA = fadeTable[0];
+        dma_ntrSetParams(0, &fadeTable[1], &REG_BLDALPHA,
             DMACNT_ENABLE | DMACNT_MODE_HBLANK | DMACNT_16BIT | DMACNT_REPEAT |
             DMACNT_SRC_MODE_INCREMENT | DMACNT_DST_MODE_FIXED | DMACNT_COUNT(1));
     }
@@ -620,7 +666,9 @@ void DsMenuProcess::VBlank()
     {
         _screenFade--;
     }
-    if (_pageFade > 0)
+    if (_pageOpening)
+        _pageFade = std::min(_pageFade + 4, 16);
+    else if (_pageFade > 0)
         _pageFade -= 2;
     REG_MASTER_BRIGHT = 0x4000 | std::max(_pageFade, _screenFade);
     REG_MASTER_BRIGHT_SUB = 0x4000 | _screenFade;
@@ -636,13 +684,8 @@ void DsMenuProcess::VBlank()
 
 void DsMenuProcess::UploadOverlay()
 {
+    dma_ntrCopy32(3, sOverlayTiles, GFX_OBJ_MAIN, sizeof(sOverlayTiles));
     // dma can't read the stack
-    static u8 sTiles[OVERLAY_ROW_SIZE * 2 + 256] alignas(32);
-    for (int i = 0; i < 8; i++)
-        _overlay.CopyAsTiles(i % 4 * 64, i / 4 * 32, 8, 4, sTiles + i * 64 * 32);
-    _overlay.CopyAsTiles(0, OVERLAY_SELECTOR_Y, 2, 2, sTiles + 2 * OVERLAY_ROW_SIZE);
-    DC_FlushRange(sTiles, sizeof(sTiles));
-    dma_ntrCopy32(3, sTiles, GFX_OBJ_MAIN, sizeof(sTiles));
     static u16 sPalette[256] alignas(32);
     memcpy(sPalette, _overlay.GetPaletteData(), sizeof(sPalette));
     DC_FlushRange(sPalette, sizeof(sPalette));

@@ -233,3 +233,76 @@ void DsMenuArt::SelectorCorner(Canvas& canvas, int x, int y, const DsMenuColors&
     canvas.Fill(x, y, 8, 3, color);
     canvas.Fill(x, y, 3, 8, color);
 }
+
+void DsMenuArt::TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 color)
+{
+    // 0 to 9 and the slash, one byte for each row with the left dot in bit 4
+    static const u8 rows[11][9] =
+    {
+        { 0x0E, 0x11, 0x13, 0x13, 0x15, 0x19, 0x19, 0x11, 0x0E },
+        { 0x06, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02 },
+        { 0x1E, 0x01, 0x01, 0x01, 0x0E, 0x10, 0x10, 0x10, 0x0F },
+        { 0x1E, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x01, 0x1E },
+        { 0x11, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x01, 0x01 },
+        { 0x0F, 0x10, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x01, 0x1E },
+        { 0x0E, 0x10, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E },
+        { 0x1E, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01 },
+        { 0x0E, 0x11, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x11, 0x0E },
+        { 0x0E, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x01, 0x0E },
+        { 0x02, 0x02, 0x02, 0x04, 0x04, 0x04, 0x08, 0x08, 0x08 }
+    };
+    for (; *text; text++, x += 8)
+    {
+        const u8* letter = rows[*text == '/' ? 10 : *text - '0'];
+        for (int row = 0; row < 9; row++)
+        {
+            for (int column = 0; column < 5; column++)
+            {
+                if (letter[row] & (0x10 >> column))
+                    canvas.Pixel(x + column, y + row, color);
+            }
+        }
+    }
+}
+
+void DsMenuArt::GbaSlot(Canvas& canvas, int x, int y)
+{
+    canvas.Fill(x, y, 11, 11, INK);
+    canvas.Fill(x + 1, y + 1, 9, 9, 0xDCE0E6);
+    canvas.Fill(x + 2, y + 2, 7, 7, INK);
+    canvas.Fill(x + 3, y + 3, 5, 2, 0xF0930A);
+    canvas.Fill(x + 3, y + 6, 5, 2, 0x9AA3B2);
+    canvas.Fill(x, y + 5, 11, 1, INK);
+}
+
+void DsMenuArt::StartMode(Canvas& canvas, int x, int y, bool isAuto)
+{
+    // seven rows of seven dots, the left one in bit 6
+    static const u8 letters[2][7] =
+    {
+        { 0x63, 0x77, 0x7F, 0x6B, 0x63, 0x63, 0x63 },
+        { 0x1C, 0x36, 0x63, 0x63, 0x7F, 0x63, 0x63 }
+    };
+    canvas.Fill(x, y, 11, 11, INK);
+    canvas.Fill(x + 1, y + 1, 9, 9, 0x6D7F9A);
+    for (int row = 0; row < 7; row++)
+    {
+        for (int column = 0; column < 7; column++)
+        {
+            if (letters[isAuto][row] & (0x40 >> column))
+                canvas.Pixel(x + 2 + column, y + 2 + row, 0xFBFBF4);
+        }
+    }
+}
+
+void DsMenuArt::Battery(Canvas& canvas, int x, int y, bool isLow)
+{
+    // the end on the right is pointed
+    canvas.Fill(x, y, 10, 7, INK);
+    canvas.Fill(x + 10, y + 1, 1, 5, INK);
+    canvas.Fill(x + 11, y + 2, 1, 3, INK);
+    canvas.Fill(x + 1, y + 1, 9, 5, isLow ? 0x59627A : 0x2FE04E);
+    canvas.Fill(x + 10, y + 2, 1, 3, isLow ? 0x59627A : 0x2FE04E);
+    if (isLow)
+        canvas.Fill(x + 8, y + 1, 2, 5, 0xE02020);
+}

@@ -38,6 +38,14 @@ namespace DsMenuArt
     void PlainFile(Canvas& canvas, int x, int y, const char* extension);
     void Heart(Canvas& canvas, int x, int y);
     void Check(Canvas& canvas, int x, int y, u32 color);
+    /// @brief Text of digits and a slash in the tall numbers over the calendar, 5x9 in
+    ///        steps of 8.
+    void TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 color);
+    /// @brief The GBA slot in the status bar, 11x11.
+    void GbaSlot(Canvas& canvas, int x, int y);
+    /// @brief The start mode in the status bar, 11x11: "A" for automatic or "M" for manual.
+    void StartMode(Canvas& canvas, int x, int y, bool isAuto);
+    void Battery(Canvas& canvas, int x, int y, bool isLow);
     /// @brief A 4x7 triangle.
     void Arrow(Canvas& canvas, int x, int y, bool right, u32 color);
     void Backspace(Canvas& canvas, int x, int y);

@@ -204,6 +204,19 @@ DsMenuProcess::Rect DsMenuProcess::GetHomeSelection() const
     return { isHalf && _column == 1 ? 128 : 32, GetRowTop(_row), isHalf ? 96 : 192, 47 };
 }
 
+/// The game whose saves are shown is on the top screen too, below the clock.
+void DsMenuProcess::UpdatePreview()
+{
+    if (_savesOpen == _previewShown)
+        return;
+    const GameTile* tile = _savesOpen ? _tileCache.Get(*_library, _savesGame) : nullptr;
+    // still being read, or the first frames of the slide, which have the saves to draw
+    if (_savesOpen && (!tile || _viewX < 100 * 256))
+        return;
+    _previewShown = _savesOpen;
+    _topScreen.ShowPreview(tile, _savesOpen ? _library->GetName(_savesGame) : "");
+}
+
 void DsMenuProcess::UpdateHome()
 {
     MoveTo(_viewX, _savesOpen ? SAVES_X * 256 : 0);
@@ -218,6 +231,10 @@ void DsMenuProcess::UpdateHome()
 
     _canvas.SetOrigin(0, 0);
     int viewY = (_viewY + 128) >> 8;
+    // the saves have their title at the top, and the fixed buttons are over the rows
+    int homeFade = _settings.fixedButtons ? 0 : std::clamp(viewY, 0, 24);
+    int savesFade = _savesGame == GameLibrary::NO_ENTRY ? 0 : std::clamp(viewY - _savesTop, 0, 24);
+    UpdateFade(homeFade + (savesFade - homeFade) * _viewX / (SAVES_X * 256));
     if (_viewX < SAVES_X * 256)
         UpdateRows(0, GetRowAt(viewY), GetRowAt(viewY + 191));
     if (_savesGame != GameLibrary::NO_ENTRY)
@@ -436,7 +453,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
     if (row == 0)
     {
         for (int i = 0; i < 5; i++)
-            _canvas.Fill(14 + i, 24 + 11 - i, 1, i * 2 + 1, 0x3B4254);
+            _canvas.Fill(17 + i, 24 + 11 - i, 1, i * 2 + 1, 0x3B4254);
         const GameTile* tile = _tileCache.Get(*_library, _savesGame);
         char title[GameTile::LINE_LENGTH * 2];
         title[0] = 0;

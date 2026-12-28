@@ -2,7 +2,7 @@
 The launcher starts with a home screen that looks and moves like the menu of a DS Lite. Everything in it is drawn by the launcher itself; nothing comes from the console's own software. The browser with [layouts and themes](/docs/Usage.md) is still there: pick **Launcher: Classic** in the settings, and the small DS button next to the title of the browser's menu (the three dots) goes back.
 
 ## The home screen
-The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom:
+The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom, and at the top once it has scrolled:
 
 - The three buttons: brightness (DS Lite only), the DS button in the middle, and the settings. They scroll away with the page, or stay with **Top buttons: Fixed**.
 - The game you started last, in the place of the DS card. A starts it again.
@@ -30,7 +30,7 @@ These are programs in the console itself, which the launcher has no way to start
 With dumps of PictoChat and DS Download Play from your own DSi or 3DS, saved as `/_pico/pictochat.nds` and `/_pico/dlplay.nds`, the tiles start those instead. They are not part of the launcher and can't be shared here.
 
 ## Saves
-Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Left or B goes back.
+Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Meanwhile the top screen shows the icon, title and file name of the game below the clock. Left or B goes back.
 
 ## File menu
 Y opens a menu to rename, move or delete a game or folder, to make a new folder, and to mark a game as a favorite or completed.

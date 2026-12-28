@@ -7,6 +7,7 @@
 #include <libtwl/dma/dmaNitro.h>
 #include <libtwl/gfx/gfx.h>
 #include <libtwl/gfx/gfxBackground.h>
+#include <libtwl/gfx/gfxOam.h>
 #include <libtwl/gfx/gfxPalette.h>
 #include "core/mini-printf.h"
 #include "core/StringUtil.h"
@@ -20,10 +21,17 @@
 #define COVER_WIDTH         106
 #define COVER_HEIGHT        96
 
+/// Below the clock. It has as many dots to go as it takes to be off the screen.
+#define PREVIEW_Y           146
+#define PREVIEW_HEIGHT      44
+#define PREVIEW_TRAVEL      48
+
 #define CLOCK_X             63
 #define CLOCK_Y             95
 #define CALENDAR_X          127
 #define CALENDAR_Y          47
+
+static u8 sPreviewTiles[256 * 64] alignas(32);
 
 static int fromBcd(int value)
 {
@@ -67,7 +75,7 @@ static int sine(int angle)
 }
 
 DsMenuTopScreen::DsMenuTopScreen()
-    : _canvas(256, 192)
+    : _canvas(256, 192), _preview(256, 64)
 {
     // PersonalData is packed, so the letters are read one by one
     u32 length = PersonalData->nameLen > 10 ? 10 : PersonalData->nameLen;
@@ -105,7 +113,74 @@ void DsMenuTopScreen::InitVram()
     gfx_setSubBg2Affine(scale, 0, 0, scale, -(CLOCK_X - 47) * scale, -(CLOCK_Y - 47) * scale);
     REG_BLDCNT_SUB = 0;
     // extended bitmap backgrounds, the drawing only at first
-    REG_DISPCNT_SUB = 0x10005 | (1 << 11);
+    REG_DISPCNT_SUB = 0x10005 | (1 << 11) | (1 << 4) | (2 << 20) | (1 << 12);
+    _oam.Clear();
+    _oam.Apply(GFX_OAM_SUB);
+}
+
+/// Slides the wide tile of a game in from below. With nullptr it slides out.
+void DsMenuTopScreen::ShowPreview(const GameTile* tile, const char* fileName)
+{
+    _previewShown = tile != nullptr;
+    if (!tile)
+        return;
+    _preview.ResetColors();
+    _preview.SetOrigin(0, 0);
+    _preview.Clear(0, 0, 256, 64);
+    DsMenuArt::Frame(_preview, 8, 0, 240, PREVIEW_HEIGHT, 0xFBFBFD, 0xD3D8E3);
+    _preview.Gradient(11, 3, 44, PREVIEW_HEIGHT - 6, 0xE6E9F0, 0xA3ABC0);
+    _preview.Fill(55, 1, 1, PREVIEW_HEIGHT - 2, DsMenuArt::LINE);
+    if (tile->hasIcon)
+        _preview.Icon(17, (PREVIEW_HEIGHT - 32) / 2, tile->icon, tile->palette, 0, false);
+    else
+        DsMenuArt::PlainFile(_preview, 17, (PREVIEW_HEIGHT - 32) / 2, "");
+
+    // the title on one line, the maker, and the file
+    char text[GameTile::LINE_LENGTH * 2 + 1];
+    strcpy(text, tile->lines[0]);
+    const char* maker = tile->lines[1];
+    if (tile->lines[2][0])
+    {
+        strcat(text, " ");
+        strcat(text, tile->lines[1]);
+        maker = tile->lines[2];
+    }
+    Canvas::FitText(text, sizeof(text), 182);
+    _preview.Text(61, 7, text, DsMenuArt::INK);
+    StringUtil::Copy(text, maker, sizeof(text));
+    Canvas::FitText(text, sizeof(text), 182);
+    _preview.Text(61, 19, text, DsMenuArt::INK_DIM);
+    StringUtil::Copy(text, fileName, sizeof(text));
+    Canvas::FitText(text, sizeof(text), 182);
+    _preview.Text(61, 31, text, DsMenuArt::INK_FAINT);
+    for (int i = 0; i < 8; i++)
+        _preview.CopyAsTiles(i % 4 * 64, i / 4 * 32, 8, 4, sPreviewTiles + i * 64 * 32);
+    DC_FlushRange(sPreviewTiles, sizeof(sPreviewTiles));
+    _previewChanged = true;
+}
+
+void DsMenuTopScreen::UpdatePreview()
+{
+    int target = _previewShown ? 0 : PREVIEW_TRAVEL * 256;
+    int distance = target - _previewOffset;
+    if (distance > -160 && distance < 160)
+        _previewOffset = target;
+    else
+        _previewOffset += distance * 87 / 256;
+
+    _oam.Clear();
+    if (_previewOffset == PREVIEW_TRAVEL * 256)
+        return;
+    int y = PREVIEW_Y + ((_previewOffset + 128) >> 8);
+    gfx_oam_entry_t* oam = _oam.AllocOams(8);
+    for (int i = 0; i < 8; i++)
+    {
+        int partY = y + i / 4 * 32;
+        oam[i].attr0 = partY >= 192 ? GFX_OAM_ATTR0_HIDDEN :
+            GFX_OAM_ATTR0_Y(partY) | GFX_OAM_ATTR0_PLTT256 | GFX_OAM_ATTR0_SHAPE_64_32;
+        oam[i].attr1 = GFX_OAM_ATTR1_X(i % 4 * 64) | GFX_OAM_ATTR1_SIZE_64_32;
+        oam[i].attr2 = i * 64 * 32 / 128;
+    }
 }
 
 void DsMenuTopScreen::SetColors(const DsMenuColors& colors)
@@ -164,6 +239,8 @@ void DsMenuTopScreen::Update()
         }
     }
 
+    UpdatePreview();
+
     if (!_drawn)
     {
         _drawn = true;
@@ -195,6 +272,17 @@ void DsMenuTopScreen::VBlank()
         _coverToUpload = nullptr;
     }
     _canvas.Upload(GFX_BG_SUB, GFX_PLTT_BG_SUB);
+    if (_previewChanged)
+    {
+        _previewChanged = false;
+        dma_ntrCopy32(3, sPreviewTiles, GFX_OBJ_SUB, sizeof(sPreviewTiles));
+        // dma can't read the stack
+        static u16 sPalette[256] alignas(32);
+        memcpy(sPalette, _preview.GetPaletteData(), sizeof(sPalette));
+        DC_FlushRange(sPalette, sizeof(sPalette));
+        dma_ntrCopy32(3, sPalette, GFX_PLTT_OBJ_SUB, sizeof(sPalette));
+    }
+    _oam.Apply(GFX_OAM_SUB);
     if (_coverShown)
         REG_DISPCNT_SUB |= 1 << 10;
     else
@@ -223,11 +311,8 @@ void DsMenuTopScreen::DrawFrame()
     _canvas.Text(3, 4, _userName, 0xFFFFFF);
 
     // the GBA slot, the start mode and the battery
-    _canvas.Fill(210, 2, 11, 11, DsMenuArt::INK);
-    _canvas.Fill(211, 3, 9, 4, 0xE8960C);
-    _canvas.Fill(211, 8, 9, 4, 0xCFD5DF);
-    _canvas.Fill(226, 2, 11, 11, DsMenuArt::INK);
-    _canvas.Text(229, 4, PersonalData->autoMode ? "A" : "M", 0xFFFFFF);
+    DsMenuArt::GbaSlot(_canvas, 210, 2);
+    DsMenuArt::StartMode(_canvas, 226, 2, PersonalData->autoMode);
 }
 
 void DsMenuTopScreen::DrawDate()
@@ -251,11 +336,7 @@ void DsMenuTopScreen::DrawTime()
     mini_snprintf(text, sizeof(text), "%02d", _minute);
     _canvas.Text(162, 4, text, 0xFFFFFF);
 
-    bool low = battery_isLow();
-    _canvas.Fill(242, 4, 11, 7, DsMenuArt::INK);
-    _canvas.Fill(243, 5, 8, 5, low ? 0x59627A : 0x2FD04A);
-    if (low)
-        _canvas.Fill(249, 5, 2, 5, 0xE02020);
+    DsMenuArt::Battery(_canvas, 242, 4, battery_isLow());
 }
 
 void DsMenuTopScreen::DrawHand(int angle, int length, int thickness, u32 color)
@@ -305,7 +386,7 @@ void DsMenuTopScreen::DrawClock()
     for (const auto& mark : marks)
         _canvas.Fill(mark[0], mark[1], 4, 4, 0x59627A);
 
-    DrawHand((_hour % 12) * 60 + _minute, 21, 2, 0x6B7280);
+    DrawHand((_hour % 12) * 60 + _minute, 24, 2, 0x6B7280);
     DrawHand(_minute * 12, 32, 2, 0x6B7280);
     DrawHand(_second * 12, 34, 2, _colors.dark);
     _canvas.Fill(CLOCK_X - 2, CLOCK_Y - 2, 5, 5, DsMenuArt::INK);
@@ -319,11 +400,7 @@ void DsMenuTopScreen::DrawCalendar()
 
     char text[12];
     mini_snprintf(text, sizeof(text), "%02d/%04d", _month, _year);
-    for (int i = 0; text[i]; i++)
-    {
-        char letter[2] = { text[i], 0 };
-        _canvas.TextCentered(162 + i * 7, 35, letter, DsMenuArt::INK);
-    }
+    DsMenuArt::TallNumbers(_canvas, 156, 35, text, DsMenuArt::INK);
 
     for (int i = 0; i < 7; i++)
     {
@@ -333,7 +410,10 @@ void DsMenuTopScreen::DrawCalendar()
         _canvas.Fill(x, CALENDAR_Y + 16, 16, weeks * 16, i == 0 ? 0xFBD0EE : i == 6 ? 0xA9C6FB : 0xFFFFFF);
     }
     for (int i = 0; i <= 7; i++)
-        _canvas.Fill(CALENDAR_X + i * 16, CALENDAR_Y, 1, 16 + weeks * 16, i % 7 ? 0x9AA1AE : DsMenuArt::INK);
+    {
+        _canvas.Fill(CALENDAR_X + i * 16, CALENDAR_Y, 1, 16, DsMenuArt::INK);
+        _canvas.Fill(CALENDAR_X + i * 16, CALENDAR_Y + 16, 1, weeks * 16, i % 7 ? 0x9AA1AE : DsMenuArt::INK);
+    }
     for (int i = 0; i <= weeks + 1; i++)
     {
         // a sixth week reaches the last line of the screen
