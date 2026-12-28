@@ -6,6 +6,8 @@
 #define IPC_CHANNEL_SOUND   19
 #define IPC_CHANNEL_RTC     20
 #define IPC_CHANNEL_PMIC    21
+// The ARM9 sends the address of a system_menu_data_t, shifted right by 5.
+#define IPC_CHANNEL_SYSTEM_MENU 22
 
 // On IPC_CHANNEL_PMIC the ARM9 sends a backlight level (0..3), or this bit
 // alone to ask for the state of the console; the ARM7 answers with the state

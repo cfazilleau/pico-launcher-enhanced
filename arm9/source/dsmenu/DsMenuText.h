@@ -9,7 +9,7 @@ enum class DsText
     Favorite, NotFavorite, Completed, NotCompleted, Cheats, CheatsOffHint, MoveTo, MoveHereHint, SdCard,
     MainSave, Save, NewSave, NewSaveInfo, CheatsOn1, CheatsOn, LastUsed, NeverPlayed, ParentFolder, Game,
     Games, Folder, DeleteGame1, DeleteGame2, DeleteGameOnly, DeleteFolder1, DeleteFolder2, Yes, No,
-    PowerOff1, PowerOff2, PowerOff3, Starting, Space, Shift, NoCheats, Done, NoGamePlayed, Reading, NoGames,
+    Restart1, Restart2, Restart3, PowerOff1, PowerOff2, PowerOff3, Starting, Space, Shift, NoCheats, Done, NoGamePlayed, Reading, NoGames,
     Working, PlayedOnce, PlayedTimes, ErrorNeedsDsi, ErrorSaveName, ErrorFolderPath, ErrorReadGame,
     ErrorGameGone, ErrorNameTaken, ErrorBadName, ErrorNameTooLong, ErrorProtected, ErrorIntoItself,
     ErrorCard, ErrorNotEmpty, ErrorMemory, ErrorPartly, Count

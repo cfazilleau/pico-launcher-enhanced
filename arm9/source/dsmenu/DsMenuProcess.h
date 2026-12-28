@@ -19,6 +19,7 @@
 #include "GameLauncher.h"
 #include "GameLibrary.h"
 #include "SaveCheats.h"
+#include "systemMenu/SystemMenu.h"
 #include "TileCache.h"
 
 /// @brief The home screen that looks like the menu of the DS.
@@ -42,7 +43,7 @@ public:
 private:
     enum class Page { Home, Settings, File, Move, Keyboard, Cheats, Question, Working, Starting };
     enum class RowType { Buttons, LastGame, Parent, Apps, Folder, Game, Message };
-    enum class Question { PowerOff, Delete };
+    enum class Question { Restart, PowerOff, Delete };
     enum class Operation { None, Rename, Move, Delete, NewFolder };
 
     struct Rect
@@ -150,6 +151,11 @@ private:
     bool _hiddenFilesChanged = false;
     bool _appIsPictoChat = false;
     bool _launchIsApp = false;
+    /// @brief Set while the console's own menu is being started.
+    std::unique_ptr<SystemMenu> _systemMenu;
+    bool _systemMenuUnpacking = false;
+    volatile bool _systemMenuDone = false;
+    volatile bool _systemMenuWorks = false;
     std::unique_ptr<u16[]> _folders;
     int _folderCount = 0;
 
@@ -286,6 +292,7 @@ private:
     u32 GetSelectedEntry() const;
     void LaunchGame(u32 game, int saveSlot);
     void OpenApp(bool pictoChat);
+    void UpdateSystemMenu();
     void OpenFolder(u32 folder);
     void ChangeBrightness();
 

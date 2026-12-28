@@ -378,7 +378,7 @@ void DsMenuProcess::Update()
             if (_launchIsApp && error == DsText::ErrorGameGone)
             {
                 // no dump of it on the card, so it is the console's own that is needed
-                OpenQuestion(Question::PowerOff);
+                OpenQuestion(Question::Restart);
             }
             else
             {
@@ -392,6 +392,9 @@ void DsMenuProcess::Update()
             gProcessManager.Goto<PicoLoaderProcess>();
         }
     }
+
+    if (_systemMenu)
+        UpdateSystemMenu();
 
     if (!_exit && !_pageOpening && _pageFade < 12)
     {

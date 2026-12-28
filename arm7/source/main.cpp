@@ -23,6 +23,7 @@
 #include "logger/NullLogger.h"
 #include "logger/ThreadSafeLogger.h"
 #include "picoLoaderBootstrap.h"
+#include "systemMenu/SystemMenu.h"
 #include "sharedMemory.h"
 #include "ipcChannels.h"
 #include "ipcServices/DsiSdIpcService.h"
@@ -307,6 +308,7 @@ static void initializeArm7()
 
     sDldiIpcService.Start();
     pload_init();
+    systemMenu_init();
 
     snd_setMasterVolume(127);
     snd_setMasterEnable(true);
@@ -415,6 +417,7 @@ int main()
         }
         SHARED_KEY_XY = keys;
         applyPendingBacklight();
+        systemMenu_update();
         checkLidSleep();
         updateArm7();
     }

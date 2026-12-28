@@ -755,7 +755,7 @@ void DsMenuProcess::ActivateRow()
             if (_column == 0)
                 ChangeBrightness();
             else if (_column == 1)
-                OpenQuestion(Question::PowerOff);
+                OpenQuestion(Question::Restart);
             else
                 OpenPage(Page::Settings);
             break;
@@ -998,4 +998,34 @@ void DsMenuProcess::OpenApp(bool pictoChat)
     _launchIsApp = true;
     _launcher.Start(path, 0, 0, false, false);
     OpenPage(Page::Starting);
+}
+
+/// Starts the console's own menu once its code is read and unpacked.
+void DsMenuProcess::UpdateSystemMenu()
+{
+    if (!_systemMenuUnpacking)
+    {
+        if (!_systemMenu->IsRead())
+            return;
+        _systemMenuUnpacking = true;
+        _systemMenuDone = false;
+        _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
+        {
+            _systemMenuWorks = _systemMenu->Unpack();
+            _systemMenuDone = true;
+            return TaskResult<void>::Completed();
+        });
+    }
+    if (!_systemMenuDone || _pageOpening || _pageFade != 0)
+        return;
+    if (_systemMenuWorks)
+    {
+        // nothing may still be on its way to the card
+        _gameDataService.SavePendingAsync(&_ioTaskQueue);
+        _ioTaskQueue.WaitForQueued();
+        _systemMenu->Start();
+    }
+    _systemMenu.reset();
+    _systemMenuUnpacking = false;
+    OpenQuestion(Question::PowerOff);
 }

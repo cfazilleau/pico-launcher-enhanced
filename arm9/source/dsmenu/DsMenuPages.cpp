@@ -1296,7 +1296,14 @@ void DsMenuProcess::DrawQuestion()
     char name[256];
     const char* lines[3];
     const char* title;
-    if (_question == Question::PowerOff)
+    if (_question == Question::Restart)
+    {
+        title = GetDsText(DsText::DsMenu);
+        lines[0] = GetDsText(DsText::Restart1);
+        lines[1] = GetDsText(DsText::Restart2);
+        lines[2] = GetDsText(DsText::Restart3);
+    }
+    else if (_question == Question::PowerOff)
     {
         title = GetDsText(DsText::DsMenu);
         lines[0] = GetDsText(DsText::PowerOff1);
@@ -1340,6 +1347,20 @@ void DsMenuProcess::AnswerQuestion()
     if (_question == Question::Delete)
     {
         StartOperation(Operation::Delete);
+        return;
+    }
+    if (_question == Question::Restart)
+    {
+        _systemMenu = std::make_unique<SystemMenu>();
+        if (_systemMenu->StartReading())
+        {
+            OpenPage(Page::Working);
+        }
+        else
+        {
+            _systemMenu.reset();
+            OpenQuestion(Question::PowerOff);
+        }
         return;
     }
     // nothing may still be on its way to the card
