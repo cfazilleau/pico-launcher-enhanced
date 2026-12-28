@@ -210,7 +210,7 @@ void DsMenuProcess::HandlePageKeys()
             else if (_inputRepeater.Triggered(InputKey::DpadRight | InputKey::A))
                 ChangeSetting(1);
             else if (_inputRepeater.Triggered(InputKey::B | InputKey::Start))
-                CloseSettings();
+                GoBack();
             break;
         }
         case Page::File:
