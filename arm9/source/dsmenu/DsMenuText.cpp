@@ -36,7 +36,7 @@ static const char* const sTexts[] =
     "New folder",
     "File",
     "Add to favorites",
-    "Remove from favorites",
+    "Remove favorite",
     "Mark as completed",
     "Not completed",
     "Cheats",

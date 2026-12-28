@@ -432,8 +432,10 @@ void DsMenuProcess::DrawFileMenu()
     char text[256];
     if (_target == GameLibrary::NO_ENTRY)
     {
-        _canvas.Text(24, 32, _folder == GameLibrary::NO_ENTRY ? GetDsText(DsText::SdCard) : _library->GetName(_folder),
-            DsMenuArt::INK);
+        StringUtil::Copy(text, _folder == GameLibrary::NO_ENTRY ? GetDsText(DsText::SdCard) : _library->GetName(_folder),
+            sizeof(text));
+        Canvas::FitText(text, sizeof(text), 208);
+        _canvas.Text(24, 32, text, DsMenuArt::INK);
         _canvas.Text(24, 45, GetDsText(DsText::Folder), DsMenuArt::INK_DIM);
     }
     else
