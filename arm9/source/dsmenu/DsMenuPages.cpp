@@ -241,6 +241,8 @@ void DsMenuProcess::GoBack()
     else if (_page == Page::UsbDrive)
     {
         // goes on in UpdateUsbDrive, once the card is free
+        if (_usbPreparing)
+            return;
         if (_usbState == IPC_USB_STATE_CONNECTED)
             OpenQuestion(Question::StopUsbDrive);
         else
@@ -439,86 +441,6 @@ void DsMenuProcess::CloseSettings()
         }
     }
     BackToHome();
-}
-
-// ---------------- the SD card as a USB drive ----------------
-
-void DsMenuProcess::OpenUsbDrive()
-{
-    if (_scanRunning)
-    {
-        PlaySound(DsMenuSound::Refuse);
-        Say(DsText::Reading);
-        return;
-    }
-    PlaySound(DsMenuSound::Open);
-    // Two sides that write to one file system would destroy it. So everything is saved, and
-    // without the thread nothing here can get to the card.
-    if (_settingsChanged)
-        SaveSettings();
-    FinishSaving();
-    _ioTaskQueue.StopThread();
-    _usbWasConnected = false;
-    _usbState = IPC_USB_STATE_WAITING;
-    usbDrive_start();
-    OpenPage(Page::UsbDrive);
-}
-
-void DsMenuProcess::UpdateUsbDrive()
-{
-    u32 state = usbDrive_getState();
-    if (state == _usbState)
-        return;
-    _usbState = state;
-    if (state == IPC_USB_STATE_CONNECTED)
-    {
-        _usbWasConnected = true;
-        PlaySound(DsMenuSound::Open);
-    }
-    else if (_popupOpen)
-    {
-        // it was about the PC that had the card
-        _popupOpen = false;
-    }
-    _pageChanged = true;
-    if (state != IPC_USB_STATE_OFF)
-        return;
-    if (_usbWasConnected)
-    {
-        OpenPage(Page::Working);
-        power_turnOff();
-        return;
-    }
-    // no PC was there, so the card is as it was
-    _ioTaskQueue.StartThread(1, _ioTaskThreadStack, sizeof(_ioTaskThreadStack));
-    OpenPage(Page::Settings);
-}
-
-void DsMenuProcess::DrawUsbDrive()
-{
-    DsText lines[3] = { DsText::UsbWaiting1, DsText::UsbWaiting2, DsText::UsbWaiting3 };
-    if (_usbState == IPC_USB_STATE_CONNECTED)
-    {
-        lines[0] = DsText::UsbConnected1;
-        lines[1] = DsText::UsbConnected2;
-        lines[2] = DsText::UsbConnected3;
-    }
-    else if (_usbState == IPC_USB_STATE_GONE)
-    {
-        lines[0] = DsText::UsbGone1;
-        lines[1] = DsText::UsbGone2;
-        lines[2] = DsText::UsbGone3;
-    }
-    DrawTitle(GetDsText(DsText::UsbDrive), GetDsText(_usbWasConnected ? DsText::TurnOffHint : DsText::BackHint), "");
-    _canvas.Fill(16, 62, 224, 64, 0xFFFFFF);
-    _canvas.Box(16, 62, 224, 64, 0x888888);
-    if (_usbState == IPC_USB_STATE_ERROR)
-    {
-        _canvas.TextCentered(128, 90, GetDsText(DsText::UsbError), DsMenuArt::INK);
-        return;
-    }
-    for (int i = 0; i < 3; i++)
-        _canvas.TextCentered(128, 75 + i * 15, GetDsText(lines[i]), DsMenuArt::INK);
 }
 
 // ---------------- file menu ----------------
@@ -1084,7 +1006,9 @@ void DsMenuProcess::OpenQuestion(Question question)
     }
     else if (question == Question::StopUsbDrive)
     {
-        OpenPopup(GetDsText(DsText::UsbStop1), GetDsText(DsText::UsbStop2), GetDsText(DsText::UsbStop3));
+        bool isWriting = _usbActivity == UsbActivity::Writing;
+        OpenPopup(GetDsText(isWriting ? DsText::UsbStopWriting1 : DsText::UsbStop1),
+            GetDsText(isWriting ? DsText::UsbStopWriting2 : DsText::UsbStop2), GetDsText(DsText::UsbStop3));
     }
     else if (question == Question::PowerOff)
     {

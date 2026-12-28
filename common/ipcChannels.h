@@ -8,20 +8,20 @@
 #define IPC_CHANNEL_PMIC    21
 // The ARM9 sends the address of a system_menu_data_t, shifted right by 5.
 #define IPC_CHANNEL_SYSTEM_MENU 22
-// The ARM9 asks to show the SD card to a PC or to stop that, the ARM7 answers with a state
-// each time it changes.
+// The ARM9 sends the address of a usb_drive_data_t, shifted right by 5, to show the SD card
+// to a PC, or IPC_USB_STOP. The ARM7 answers with a state each time it changes.
 #define IPC_CHANNEL_USB     23
 
-#define IPC_USB_START           1
-#define IPC_USB_STOP            2
+#define IPC_USB_STOP            1
 
 #define IPC_USB_STATE_OFF       0
 #define IPC_USB_STATE_WAITING   1
 // A PC has the card.
 #define IPC_USB_STATE_CONNECTED 2
-// The PC had it, and has ejected it or was unplugged.
+// The PC had it, and was unplugged or went to sleep without ejecting it.
 #define IPC_USB_STATE_GONE      3
 #define IPC_USB_STATE_ERROR     4
+#define IPC_USB_STATE_EJECTED   5
 
 // On IPC_CHANNEL_PMIC the ARM9 sends a backlight level (0..3), or this bit
 // alone to ask for the state of the console; the ARM7 answers with the state

@@ -1,6 +1,7 @@
 #include "common.h"
 #include "systemMenu/SystemGraphics.h"
 #include "DsMenuArt.h"
+#include <algorithm>
 #include <string.h>
 
 /// The sixteen colors of the console's settings.
@@ -404,6 +405,42 @@ void DsMenuArt::PlainFile(Canvas& canvas, int x, int y, const char* extension)
     canvas.Box(x + 3, y + 2, 26, 28, 0x606060);
     canvas.Fill(x + 3, y + 10, 26, 12, 0x606060);
     canvas.TextCentered(x + 16, y + 13, extension, 0xFFFFFF);
+}
+
+void DsMenuArt::UsbPlug(Canvas& canvas, int x, int y)
+{
+    canvas.Fill(x + 3, y, 9, 9, 0x606060);
+    canvas.Fill(x + 4, y + 1, 7, 8, 0xE0E0E0);
+    canvas.Fill(x + 5, y + 3, 2, 2, 0x606060);
+    canvas.Fill(x + 8, y + 3, 2, 2, 0x606060);
+    canvas.Fill(x, y + 9, 15, 14, 0x0A5FD0);
+    canvas.Fill(x + 1, y + 10, 13, 4, 0x46AEF0);
+    canvas.Fill(x + 5, y + 23, 5, 3, 0x0A5FD0);
+    canvas.Fill(x + 6, y + 26, 3, 8, 0x606060);
+}
+
+void DsMenuArt::MemoryCard(Canvas& canvas, int x, int y, u32 color)
+{
+    // the cut corner is at the top left
+    for (int i = 0; i < 24; i++)
+    {
+        int cut = std::max(5 - i, 0);
+        canvas.Fill(x + cut, y + i, 19 - cut, 1, color);
+    }
+    for (int i = 0; i < 4; i++)
+        canvas.Fill(x + 5 + i * 3, y + 2, 2, 5, 0xF0C848);
+    canvas.TextCentered(x + 10, y + 13, "SD", 0xFFFFFF);
+}
+
+void DsMenuArt::Computer(Canvas& canvas, int x, int y, bool isOn)
+{
+    u32 color = isOn ? 0x383838 : 0xA0A0A0;
+    canvas.Fill(x, y, 30, 19, color);
+    canvas.Fill(x + 2, y + 2, 26, 15, isOn ? 0x46AEF0 : 0xC8C8C8);
+    if (isOn)
+        canvas.Fill(x + 2, y + 2, 26, 3, 0xA8D8F8);
+    canvas.Fill(x + 12, y + 19, 6, 3, color);
+    canvas.Fill(x + 7, y + 22, 16, 2, color);
 }
 
 void DsMenuArt::Heart(Canvas& canvas, int x, int y)

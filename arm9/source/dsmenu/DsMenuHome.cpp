@@ -230,7 +230,11 @@ void DsMenuProcess::UpdatePreview()
     if (game == _previewGame && isSettings == _settingsPreviewShown && !_previewOutdated)
         return;
 
-    if (isSettings)
+    if (_page == Page::UsbDrive)
+    {
+        ShowUsbPreview();
+    }
+    else if (isSettings)
     {
         _topScreen.ShowSettingsPreview(GetDsText(DsText::Settings), GetDsText(DsText::SettingsInfo1),
             GetDsText(DsText::SettingsInfo2));

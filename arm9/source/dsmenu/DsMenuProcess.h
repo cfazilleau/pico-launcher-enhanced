@@ -14,6 +14,7 @@
 #include "DsMenuArt.h"
 #include "DsMenuSounds.h"
 #include "DsMenuText.h"
+#include "usbDriveIpc.h"
 #include "DsMenuTopScreen.h"
 #include "FileOperations.h"
 #include "GameLauncher.h"
@@ -181,7 +182,27 @@ private:
     int _heldFrames = 0;
     char _input[INPUT_LENGTH];
     Question _question = Question::PowerOff;
+    enum class UsbActivity { Idle, Writing, Reading, Error };
+    static constexpr int USB_HISTORY_LENGTH = 47;
     u32 _usbState = 0;
+    /// @brief The free space is still being read. _usbPrepared says when that is done.
+    bool _usbPreparing = false;
+    vu8 _usbPrepared = false;
+    usb_drive_data_t _usbData;
+    /// @brief The size of a cluster, 0 when the free space isn't known.
+    u32 _usbClusterBlocks = 0;
+    UsbActivity _usbActivity = UsbActivity::Idle;
+    u32 _usbFrames = 0;
+    u32 _usbIdleFrames = 0;
+    u32 _usbErrorFrames = 0;
+    u32 _usbSeconds = 0;
+    /// @brief The counts a frame ago, and when the last second began.
+    u32 _usbLastBlocks[2];
+    u32 _usbSecondBlocks[2];
+    u32 _usbLastErrors = 0;
+    /// @brief The KB of each second, the newest last. Below 0 is what went to the PC.
+    s16 _usbHistory[USB_HISTORY_LENGTH];
+    int _usbSpeed = 0;
     /// @brief The PC may have changed the card, so the launcher can't go on with it.
     bool _usbWasConnected = false;
     bool _settingsChanged = false;
@@ -356,7 +377,11 @@ private:
 
     void OpenUsbDrive();
     void UpdateUsbDrive();
+    void UpdateUsbTraffic();
     void DrawUsbDrive();
+    void DrawUsbDots();
+    void DrawUsbNumbers();
+    void ShowUsbPreview();
     void OpenFileMenu(u32 entry, int saveSlot);
     void DrawFileMenu();
     void ActivateFileMenu();

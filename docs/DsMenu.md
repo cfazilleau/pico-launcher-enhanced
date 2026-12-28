@@ -77,6 +77,8 @@ With a DSpico, the last line of the settings shows the SD card to a PC as a USB 
 
 The launcher saves everything first and stays off the card from then on, because two sides that write to it would destroy its files. Eject the drive on the PC when you are done, then press B to turn the console off. It has to be turned on again, since the launcher doesn't know what the PC changed. As long as no PC has connected, B just goes back. Closing the lid doesn't put the console to sleep meanwhile.
 
+The page shows what the PC does with the card: whether it writes or reads, the speed with a bar for each of the last 47 seconds, how much went each way, the time connected and the free space. It can't show file names or how much is left, since a PC only asks for blocks of the card. The free space is read before the PC gets the card and then follows what the PC writes to the FAT, so it can be a few seconds behind. "You can unplug it" only shows after an eject.
+
 The DSpico's firmware has a known fault that can make it crash when USB is used again after a reset. Unplugging the cable before turning the console on again avoids it.
 
 ## The pictures, letters and sounds

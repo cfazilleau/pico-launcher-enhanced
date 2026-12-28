@@ -21,6 +21,8 @@ public:
     void ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted);
     /// @brief Shows the one of the settings, as in the settings of the DS.
     void ShowSettingsPreview(const char* title, const char* line1, const char* line2);
+    /// @brief Shows one with a USB plug.
+    void ShowUsbPreview(const char* title, const char* line1, const char* line2);
     void HidePreview() { _previewShown = false; }
 
     /// @return \c true when the clock went on to another second.

@@ -61,6 +61,10 @@ namespace DsMenuArt
     void EmptyCard(Canvas& canvas, int x, int y);
     /// @brief For games without an icon, with the extension of the file on it.
     void PlainFile(Canvas& canvas, int x, int y, const char* extension);
+    /// @brief What the SD card, the PC and the cable between them look like.
+    void MemoryCard(Canvas& canvas, int x, int y, u32 color);
+    void Computer(Canvas& canvas, int x, int y, bool isOn);
+    void UsbPlug(Canvas& canvas, int x, int y);
     void Heart(Canvas& canvas, int x, int y);
     void Check(Canvas& canvas, int x, int y, u32 color);
     /// @brief Text of digits and a slash in the tall numbers over the calendar, 5x9 in

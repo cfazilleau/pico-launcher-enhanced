@@ -141,6 +141,13 @@ void DsMenuTopScreen::ShowSettingsPreview(const char* title, const char* line1, 
     DsMenuArt::Gear(_sprites, 24, PREVIEW_LINE + 24);
 }
 
+void DsMenuTopScreen::ShowUsbPreview(const char* title, const char* line1, const char* line2)
+{
+    DrawPreview(title, 196, line1, line2);
+    DsMenuArt::PreviewIconFrame(_sprites, 0, PREVIEW_LINE + 1);
+    DsMenuArt::UsbPlug(_sprites, 17, PREVIEW_LINE + 7);
+}
+
 /// The wide tile without the icon. It slides in from below when it wasn't there.
 void DsMenuTopScreen::DrawPreview(const char* title, int titleWidth, const char* line1, const char* line2)
 {
