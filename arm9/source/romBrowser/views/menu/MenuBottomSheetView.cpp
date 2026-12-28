@@ -22,6 +22,7 @@
 #include "heartIcon.h"
 #include "checkIcon.h"
 #include "infoIcon.h"
+#include "dsMenuIcon.h"
 #include "MenuBottomSheetView.h"
 
 // Placed from the sheet's top edge, which rests at y 32 once the sheet is open.
@@ -32,6 +33,7 @@
 // keeps its theme button.
 #define ABOUT_BUTTON_X      212
 #define ABOUT_BUTTON_Y      (TITLE_Y - 7)
+#define DS_MENU_BUTTON_X    (ABOUT_BUTTON_X - 32)
 
 // Two cells per row over the 224 px the recents list uses. Rows sit 26 apart
 // so the 24 px items keep a hairline between them; the fourth ends at 142,
@@ -250,6 +252,17 @@ MenuBottomSheetView::MenuBottomSheetView(SharedPtr<MenuViewModel> viewModel,
     }, this);
     AddChildTail(_aboutButton.GetPointer());
 
+    _dsMenuButton = IconButton2DView::CreateShared(
+        IconButtonView::Type::Standard,
+        IconButtonView::State::NoToggle,
+        md::sys::color::inverseOnSurface,
+        materialColorScheme);
+    _dsMenuButton->SetAction([] (IconButtonView*, void* arg)
+    {
+        ((MenuBottomSheetView*)arg)->_viewModel->GotoDsMenu();
+    }, this);
+    AddChildTail(_dsMenuButton.GetPointer());
+
     static_assert(std::size(kEntries) == ITEM_COUNT, "one entry per item");
     // the highlighted game can't change while the menu is open
     _isDsGame = _viewModel->IsDsGame();
@@ -286,6 +299,7 @@ void MenuBottomSheetView::InitVram(const VramContext& vramContext)
         { recentIconTilesLen, smallHeartIconFilledTilesLen, statsIconTilesLen, trashIconTilesLen, plusIconTilesLen,
           languageIconTilesLen, heartIconTilesLen, checkIconTilesLen };
     _aboutButton->SetIconVramOffset(LoadSprite(*objVramManager, infoIconTiles, infoIconTilesLen));
+    _dsMenuButton->SetIconVramOffset(LoadSprite(*objVramManager, dsMenuIconTiles, dsMenuIconTilesLen));
     u32 selectorVramOffset = LoadSprite(*objVramManager, cheatSelectorTiles, cheatSelectorTilesLen);
     for (int i = 0; i < ITEM_COUNT; i++)
     {
@@ -327,6 +341,7 @@ void MenuBottomSheetView::Update()
     int y = _position.y;
     _titleLabel->SetPosition(TITLE_X, y + TITLE_Y);
     _aboutButton->SetPosition(ABOUT_BUTTON_X, y + ABOUT_BUTTON_Y);
+    _dsMenuButton->SetPosition(DS_MENU_BUTTON_X, y + ABOUT_BUTTON_Y);
     for (int i = 0; i < ITEM_COUNT; i++)
     {
         int x = ITEMS_X + kEntries[i].column * CELL_WIDTH;
@@ -368,6 +383,16 @@ SharedPtr<View> MenuBottomSheetView::MoveFocus(const SharedPtr<View>& currentFoc
     {
         if (direction == FocusMoveDirection::Down)
             return _items[ITEM_FAVORITES];
+        if (direction == FocusMoveDirection::Left)
+            return _dsMenuButton;
+        return nullptr;
+    }
+    if (currentFocus.GetPointer() == _dsMenuButton.GetPointer())
+    {
+        if (direction == FocusMoveDirection::Down)
+            return _items[ITEM_FAVORITES];
+        if (direction == FocusMoveDirection::Right)
+            return _aboutButton;
         return nullptr;
     }
     int idx = -1;
@@ -403,6 +428,7 @@ SharedPtr<View> MenuBottomSheetView::MoveFocus(const SharedPtr<View>& currentFoc
 void MenuBottomSheetView::SetGraphics(const IconButton2DView::VramToken& iconButtonVramToken)
 {
     _aboutButton->SetGraphics(iconButtonVramToken);
+    _dsMenuButton->SetGraphics(iconButtonVramToken);
 }
 
 void MenuBottomSheetView::Focus(FocusManager& focusManager)

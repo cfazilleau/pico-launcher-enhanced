@@ -54,6 +54,7 @@ public:
     void ShowMenu() override;
     void HideMenu() override;
     void ShowAbout() override;
+    void GotoDsMenu() override;
     void HideAbout() override;
     bool CanDeleteSelected() const override;
     void RequestDeleteSelected() override;

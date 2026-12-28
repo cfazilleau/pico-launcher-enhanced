@@ -1,0 +1,312 @@
+#pragma once
+#include <memory>
+#include "core/task/TaskQueue.h"
+#include "gui/OamManager.h"
+#include "gui/input/InputRepeater.h"
+#include "gui/input/PadInputSource.h"
+#include "gui/input/SampledInputProvider.h"
+#include "gui/input/TouchInputSource.h"
+#include "romBrowser/FileType/ExtensionFileTypeProvider.h"
+#include "services/gamedata/IGameDataService.h"
+#include "services/process/IProcess.h"
+#include "services/settings/IAppSettingsService.h"
+#include "Canvas.h"
+#include "DsMenuArt.h"
+#include "DsMenuSounds.h"
+#include "DsMenuText.h"
+#include "DsMenuTopScreen.h"
+#include "FileOperations.h"
+#include "GameLauncher.h"
+#include "GameLibrary.h"
+#include "TileCache.h"
+
+/// @brief The home screen that looks like the menu of the DS.
+///
+///        The touch screen is one 512x256 bitmap that wraps around. The page with the
+///        games is on its left, the saves of a game 240 pixels to the right of that, and
+///        scrolling moves the whole bitmap over a background with the lines and dots.
+///        Only the rows that come into view are drawn. The other pages, like the
+///        settings, are drawn whole in the same bitmap.
+///
+///        DsMenuHome.cpp has the page with the games and saves, DsMenuPages.cpp the
+///        other pages, DsMenuProcess.cpp the rest.
+class alignas(32) DsMenuProcess : public IProcess
+{
+public:
+    DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataService& gameDataService);
+
+    void Run() override;
+    void Exit() override;
+
+private:
+    enum class Page { Home, Settings, File, Move, Keyboard, Cheats, Question, Working, Starting };
+    enum class RowType { Buttons, LastGame, Parent, Apps, Folder, Game, Message };
+    enum class Question { PowerOff, Delete };
+    enum class Operation { None, Rename, Move, Delete, NewFolder };
+    enum class ExitTo { Nothing, Loader, Classic };
+
+    struct Rect
+    {
+        int x, y, width, height;
+    };
+
+    struct DrawnRow
+    {
+        int row;
+        /// @brief Whether it still waits for its icon and title.
+        bool isWaiting;
+    };
+
+    /// @brief Rows this far apart use the same lines of the bitmap.
+    static constexpr int MAX_DRAWN_ROWS = 5;
+    static constexpr int ROW_HEIGHT = 48;
+    static constexpr int SAVES_X = 240;
+    static constexpr int LIST_ROWS = 6;
+    static constexpr u32 INPUT_LENGTH = 256;
+    static constexpr int MAX_CHEAT_LEVELS = 4;
+
+    IAppSettingsService& _appSettingsService;
+    IGameDataService& _gameDataService;
+    DsMenuSettings& _settings;
+
+    // all tasks use members after these, so they are waited for in Run
+    TaskQueue<32, sizeof(TaskBase) + 32> _ioTaskQueue;
+    /// @brief 4 KB, as in App: FatFs puts its long name buffer on this stack in every call.
+    u32 _ioTaskThreadStack[4096 / 4];
+
+    PadInputSource _keyInputSource;
+    TouchInputSource _touchInputSource;
+    SampledInputProvider _inputProvider;
+    InputRepeater _inputRepeater;
+
+    ExtensionFileTypeProvider _fileTypes;
+    TileCache _tileCache;
+    GameLauncher _launcher;
+
+    Canvas _canvas;
+    /// @brief What is over the page, as sprites: the fixed buttons, the message at the
+    ///        bottom and the corner of the selector.
+    Canvas _overlay;
+    OamManager _oam;
+    DsMenuTopScreen _topScreen;
+    DsMenuColors _colors = {};
+
+    // ---- the list of games ----
+    std::unique_ptr<GameLibrary> _library;
+    std::unique_ptr<GameLibrary> _newLibrary;
+    volatile bool _newLibraryReady = false;
+    volatile bool _scanFailed = false;
+    /// @brief Whether _library is what is on the card, and not the list of last time.
+    bool _libraryIsScanned = false;
+    bool _scanRunning = false;
+    /// @brief Whether that is the list of last time being read, before the real scan.
+    bool _scanReadsIndex = false;
+    bool _scanAgain = false;
+    char _root[16];
+    /// @brief The path to go to when the scan is done, "" to stay.
+    char _pathToSelect[256];
+
+    // ---- home ----
+    Page _page = Page::Home;
+    std::unique_ptr<u16[]> _items;
+    u32 _itemCount = 0;
+    u32 _folder = GameLibrary::NO_ENTRY;
+    u32 _lastGame = GameLibrary::NO_ENTRY;
+    int _row = 1;
+    int _column = 0;
+    int _scroll = 0;
+    /// @brief Whether the saves of _savesGame are shown, or still slide out.
+    bool _savesOpen = false;
+    u32 _savesGame = GameLibrary::NO_ENTRY;
+    int _savesTop = 0;
+    int _savesRow = 0;
+    int _savesScroll = 0;
+    u8 _saveSlots[IGameDataService::kMaxSaveSlot + 2];
+    int _saveCount = 0;
+    int _newSaveSlot = 0;
+    // where things are on the screen now, moving to where they should be. 1/256 pixels
+    int _viewX = 0;
+    int _viewY = 0;
+    int _selector[4];
+    DrawnRow _drawnRows[2][MAX_DRAWN_ROWS + 1];
+    int _drawnRowCount[2] = {};
+    int _fixedButtonsDrawn = -1;
+
+    // ---- the other pages ----
+    /// @brief What the file pages are about.
+    u32 _target = GameLibrary::NO_ENTRY;
+    int _item = 0;
+    int _itemScroll = 0;
+    int _keyRow = 0;
+    bool _pageChanged = true;
+    bool _shift = false;
+    bool _accents = false;
+    char _input[INPUT_LENGTH];
+    Question _question = Question::PowerOff;
+    bool _settingsChanged = false;
+    bool _hiddenFilesChanged = false;
+    bool _languageChanged = false;
+    bool _appIsPictoChat = false;
+    bool _launchIsApp = false;
+    std::unique_ptr<u16[]> _folders;
+    int _folderCount = 0;
+
+    std::unique_ptr<GameCheats> _cheats;
+    volatile bool _cheatsReady = false;
+    bool _cheatsChanged = false;
+    /// @brief Whether _cheats is for this thread: the io thread is done with it.
+    bool _cheatsShown = false;
+    const CheatEntry* _cheatCategories[MAX_CHEAT_LEVELS];
+    /// @brief The category that was opened on each level, to go back to.
+    int _cheatItems[MAX_CHEAT_LEVELS];
+    int _cheatLevel = 0;
+
+    Operation _operation = Operation::None;
+    /// @brief What the keyboard is for.
+    Operation _operationToName = Operation::None;
+    volatile bool _operationDone = false;
+    DsText _operationResult = DsText::Done;
+    char _oldPath[256];
+    char _newPath[256];
+    FileOperations::Item _operationItem;
+    /// @brief The game data and the pictures go by the file name, without the folder.
+    ///        With the same name in two folders they stay as they are.
+    bool _sameNameElsewhere = false;
+
+    // ---- the cover on the top screen ----
+    std::unique_ptr<u8[]> _coverPixels;
+    u16 _coverPalette[256];
+    char _coverPath[256];
+    char _coverGameCode[5];
+    FastFileRef _coverFile;
+    int _coverFrames = 0;
+    int _coverRow = -1;
+    bool _coverRunning = false;
+    volatile bool _coverDone = false;
+    bool _coverFound = false;
+
+    // ---- the frame ----
+    u16 _fadeTable[192 + 8] alignas(32);
+    int _pageFade = 16;
+    int _screenFade = 16;
+    char _message[96];
+    int _messageFrames = 0;
+    bool _messageDrawn = false;
+    bool _overlayChanged = true;
+    ExitTo _exitTo = ExitTo::Nothing;
+    volatile bool _exit = false;
+
+    bool _touching = false;
+    bool _dragged = false;
+    bool _swiped = false;
+    Point _touchStart;
+    Point _touchPoint;
+    int _touchScroll = 0;
+
+    // DsMenuProcess.cpp
+    void InitVram();
+    void InitPaper();
+    void Update();
+    void VBlank();
+    void ApplyLook();
+    void StartScan(bool readIndex);
+    void UpdateLibrary();
+    void UpdateCover();
+    void UpdateTouch();
+    void DrawOverlay();
+    /// @brief Shows a 256x32 part of the overlay: 0 for the buttons, 1 for the message.
+    void AddOverlayRow(int row, int y);
+    void UploadOverlay();
+    void DrawSelector(const Rect& rect, bool scrolls);
+    void Say(const char* text);
+    void Say(DsText text) { Say(GetDsText(text)); }
+    void OpenPage(Page page);
+    void PlaySound(DsMenuSound sound);
+    void Leave(ExitTo exitTo);
+    void SaveSettings();
+    static void MoveTo(int& value, int target);
+
+    // DsMenuHome.cpp
+    void BuildItems();
+    void FindLastGame();
+    void SelectPath(const char* path);
+    int GetRowCount() const;
+    int GetFirstItemRow() const;
+    RowType GetRow(int row, u32& entry) const;
+    static int GetRowTop(int row) { return row == 0 ? -24 : 24 + ROW_HEIGHT * (row - 1); }
+    static int GetRowAt(int y) { return y < 24 ? 0 : 1 + (y - 24) / ROW_HEIGHT; }
+    int GetMaxScroll() const;
+    void ScrollToSelection();
+    void InvalidateHome();
+    void SnapView();
+    void UpdateHome();
+    void UpdateRows(int half, int firstRow, int lastRow);
+    bool DrawHomeRow(int row);
+    bool DrawSaveRow(int row);
+    bool DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool showArrow);
+    void DrawTileText(int x, int y, const char* line1, const char* line2, const char* line3, bool isDim);
+    void DrawButtons(Canvas& canvas, int y);
+    Rect GetHomeSelection() const;
+    void HandleHomeKeys();
+    void HandleSavesKeys();
+    void HandleHomeTap(const Point& point);
+    void HandleDrag();
+    void ActivateRow();
+    void OpenSaves(u32 game);
+    void CloseSaves();
+    void JumpToLetter(int direction);
+    u32 GetSelectedEntry() const;
+    void LaunchGame(u32 game, int saveSlot);
+    void OpenApp(bool pictoChat);
+    void OpenFolder(u32 folder);
+    void ChangeBrightness();
+
+    // DsMenuPages.cpp
+    void UpdatePage();
+    void HandlePageKeys();
+    void HandlePageTap(const Point& point);
+    void DrawPage();
+    void DrawTitle(const char* title, const char* hint1, const char* hint2);
+    bool DrawListRow(int item, int& y);
+    void DrawListBar(int count);
+    Rect GetPageSelection() const;
+    void MoveInList(int count);
+    void ShowItem();
+    void GoBack();
+    void DrawSettings();
+    void ChangeSetting(int direction);
+    void CloseSettings();
+    void OpenFileMenu(u32 entry);
+    void DrawFileMenu();
+    void ActivateFileMenu();
+    bool IsProtected(u32 entry) const;
+    /// @brief Whether deleting a game deletes its save. The one of an emulator's game stays,
+    ///        as in the original browser: a save with that name may be for another game.
+    bool IsSaveDeleted(u32 game) const;
+    void OpenMove();
+    void DrawMove();
+    void MoveToFolder();
+    void OpenKeyboard(Operation operation);
+    void DrawKeyboard();
+    const char* GetInputExtension() const;
+    void HandleKeyboardKeys();
+    void TypeKey();
+    void Type(const char* letter);
+    void EraseLetter();
+    void FinishKeyboard();
+    void OpenCheats(u32 game);
+    int GetCheatCount() const;
+    void DrawCheats();
+    void TurnCheatsOff();
+    void ActivateCheat();
+    void CloseCheats();
+    void DisableCheats(const CheatEntry* category);
+    void OpenQuestion(Question question);
+    void DrawQuestion();
+    void AnswerQuestion();
+    void DrawStarting();
+    void StartRename(Operation operation, u32 folder, const char* name);
+    void StartOperation(Operation operation);
+    void FinishOperation();
+    void BackToHome();
+};

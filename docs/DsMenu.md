@@ -1,0 +1,65 @@
+# The DS menu
+The launcher starts with a home screen that looks and moves like the menu of a DS Lite. Everything in it is drawn by the launcher itself; nothing comes from the console's own software. The browser with [layouts and themes](/docs/Usage.md) is still there: pick **Launcher: Classic** in the settings, and the small DS button next to the title of the browser's menu (the three dots) goes back.
+
+## The home screen
+The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom:
+
+- The three buttons: brightness (DS Lite only), the DS button in the middle, and the settings. They scroll away with the page, or stay with **Top buttons: Fixed**.
+- The game you started last, in the place of the DS card. A starts it again.
+- PictoChat and DS Download Play. They can go to the end of the list or be hidden.
+- Every game on the card, in one list or by folder. Accents don't matter for the order.
+
+| Input | Action |
+|---|---|
+| Up / Down | Move the selector |
+| A | Start the game on the save it was last played with, or open the folder |
+| Right | Slide to the saves of the game |
+| B | Out of the folder, or back to the top |
+| X | Cheats |
+| Y | File menu |
+| L / R | Previous or next initial |
+| START | Settings |
+
+On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, and drag to the left on a game for its saves.
+
+The list is kept in `/_pico/dsmenu.idx`, so it is there right away when the launcher starts. The card is read again each time, and the list follows when something changed. The file can be deleted at any time.
+
+## PictoChat, DS Download Play and the DS button
+These are programs in the console itself, which the launcher has no way to start yet. The DS button and the two tiles offer to turn the console off, since the console's own menu opens when it is turned on.
+
+With dumps of PictoChat and DS Download Play from your own DSi or 3DS, saved as `/_pico/pictochat.nds` and `/_pico/dlplay.nds`, the tiles start those instead. They are not part of the launcher and can't be shared here.
+
+## Saves
+Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Left or B goes back.
+
+## File menu
+Y opens a menu to rename, move or delete a game or folder, to make a new folder, and to mark a game as a favorite or completed.
+
+- The saves of a game go with it when it is renamed, moved or deleted: `.sav` and `.sav1` to `.sav9`, next to it and in a `saves` folder. When a game that runs in an emulator is deleted, its save stays.
+- Renaming also takes your own cover, icon and banner along, and favorites, play time and the names of saves are kept.
+- Nothing is ever replaced: a name that is taken is turned down. When a rename or move fails half way, what was done is put back.
+- Only empty folders can be deleted.
+- The launcher and the `_pico` folder can't be changed.
+
+On the keyboard, X erases a letter, Y is shift, SELECT switches to letters with accents and signs, and START is OK.
+
+## Settings
+They are kept in `/_pico/settings.json`, under `dsMenu`:
+
+| Setting | Key | Values |
+|---|---|---|
+| PictoChat / Download | `apps` | `top` (default), `bottom`, `hidden` |
+| Folders | `folders` | `false` for one list (default), `true` to browse folders |
+| Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
+| Sort by | `sort` | `name` (default), `recent` |
+| Top buttons | `fixedButtons` | `false` to scroll away (default), `true` |
+| Top screen | `cover` | `false` for the clock (default), `true` for the [cover](/docs/Customization.md) of the selected game |
+| Sounds | `sounds` | `false` (default), `true` |
+| Color | `color` | `console` (default), `red`, `green`, `pink` |
+| Language | `language` | `console` (default: French on a French console, otherwise English), `french`, `english` |
+| Launcher | `enabled` | `true` for the DS menu (default), `false` for the classic browser |
+
+Themes, background music, statistics and the filters are part of the classic browser.
+
+## The font
+The letters are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.

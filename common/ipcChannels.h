@@ -8,6 +8,12 @@
 #define IPC_CHANNEL_PMIC    21
 
 // On IPC_CHANNEL_PMIC the ARM9 sends a backlight level (0..3), or this bit
-// alone to ask whether the console has levels at all; the ARM7 answers 1 or 0
-// on the same channel.
-#define IPC_PMIC_ASK_LEVELS (1 << 7)
+// alone to ask for the state of the console; the ARM7 answers with the state
+// bits on the same channel.
+#define IPC_PMIC_ASK_STATE          (1 << 7)
+// Turns the console off.
+#define IPC_PMIC_POWER_OFF          (1 << 6)
+
+// In the answer: the console has backlight levels at all, and its battery is low.
+#define IPC_PMIC_STATE_HAS_LEVELS   (1 << 0)
+#define IPC_PMIC_STATE_BATTERY_LOW  (1 << 1)

@@ -1,4 +1,6 @@
 # Enhanced Features
+The home screen that looks like the menu of the DS has [its own page](/docs/DsMenu.md). What follows is about the classic browser.
+
 This fork adds a number of quality-of-life features on top of Pico Launcher. This document describes each of them.
 
 ## Controls
@@ -19,7 +21,7 @@ These controls are available in the rom browser, on top of the standard ones (se
 ## The menu
 The app bar has three buttons: back, the menu (three dots) and display settings. The menu opens a sheet with everything the bar used to hold as icons, each with its name: Recently played, Favorites, Statistics and Delete game in two columns, then **New save** and **Language** side by side when a DS game is highlighted (see [Save slots](#save-slots) and [Game language](#game-language)), and the two filters side by side, Only favorites and Completed, whose name turns red or green while on. Tap an entry, or highlight it with the d-pad and press A. Picking a panel closes the menu and opens the panel in its place; New save starts the game; Language moves the game to its next language and a filter changes, and the menu stays open with both. B, or a tap outside the sheet, closes it and applies the filters. No app bar button hides a second action behind a hold any more; the X and START holds in the table above are unchanged.
 
-The small button at the right of the menu's title opens the **about** sheet: Pico Launcher by the LNH team on one side, Enhanced by rasalopa on the other, then the version with the commit it was built from and the repository the build came from, and a cheat sheet of the controls that have no button of their own, three at a time; up and down scroll it. A build made from another repository names that repository there, so you can always tell where a build came from.
+The DS button in the menu's title goes back to [the DS menu](/docs/DsMenu.md). The button to its right opens the **about** sheet: Pico Launcher by the LNH team on one side, Enhanced by rasalopa on the other, then the version with the commit it was built from and the repository the build came from, and a cheat sheet of the controls that have no button of their own, three at a time; up and down scroll it. A build made from another repository names that repository there, so you can always tell where a build came from.
 
 ## Jumping by initial
 In a folder with hundreds of games, paging through the list a screen at a time takes a

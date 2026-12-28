@@ -18,6 +18,7 @@
 #include "fat/ff.h"
 #include "services/settings/JsonAppSettingsService.h"
 #include "App.h"
+#include "dsmenu/DsMenuProcess.h"
 #include "core/Environment.h"
 #include "rng/RandomGenerator.h"
 #include "rng/LinearCongruentialGenerator.h"
@@ -236,7 +237,10 @@ int main(int argc, char* argv[])
     nft2_unpack((nft2_header_t*)NotoSansJP_Medium_11_nft2);
     nft2_unpack((nft2_header_t*)NotoSansJP_Medium_7_5_nft2);
 
-    gProcessManager.Goto<App>();
+    if (ProcessFactory::IsDsMenuEnabled())
+        gProcessManager.Goto<DsMenuProcess>();
+    else
+        gProcessManager.Goto<App>();
     gProcessManager.MainLoop();
     return 0;
 }

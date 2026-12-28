@@ -75,6 +75,18 @@ public:
     ///        marks are stored.
     virtual void RemoveEntry(const char* fileName) = 0;
 
+    /// @brief Moves the entry of a renamed or moved rom file along with it, with
+    ///        all its marks, times and saves. An entry left over from another file
+    ///        with the new name is dropped.
+    /// @param newPath The full path the file has now.
+    /// @return True when it wrote (the caller should then save).
+    virtual bool RenameEntry(const char* fileName, const char* newFileName, const char* newPath) = 0;
+
+    /// @brief Changes the start of the stored paths, for a renamed or moved folder.
+    /// @param oldFolder The path the folder had, without a slash at the end.
+    /// @return True when it wrote (the caller should then save).
+    virtual bool RenameFolder(const char* oldFolder, const char* newFolder) = 0;
+
     /// @brief Closes the session opened by the last RecordLaunch and credits its
     ///        game with \p playSeconds, which is 0 after a power-off.
     /// @return True when there was a session to close (the caller should save).

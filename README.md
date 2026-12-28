@@ -16,6 +16,7 @@ A feature fork of [Pico Launcher](https://github.com/LNH-team/pico-launcher) by 
 
 Everything upstream Pico Launcher offers (display modes, [custom icons, banners & covers](docs/Customization.md) for games *and folders*, [themes](docs/Themes.md), [cheats](docs/Cheats.md), [file associations](docs/FileAssociations.md); see [Usage](docs/Usage.md)), plus:
 
+- **A home screen like the menu of the DS**: the last game, PictoChat, DS Download Play and every game on the card on one scrolling page, with saves to the right, cheats on X, and a file menu with renaming and moving on Y; the original browser is one setting away. See [The DS menu](docs/DsMenu.md)
 - **Go back to the launcher from inside a game** (optional): with Pico Loader Enhanced, the second zip in the release, hold L + R + Right + Select for a moment in a DS game, or the keys you set as `exitCombo` in `settings.json`; see [Installation](#optional-the-in-game-exit)
 - **A menu instead of a row of icons**: the app bar keeps back and display settings and gains a three-dot button; recently played, favorites, statistics, deletion, a new save for the highlighted DS game and the two filters live in the sheet it opens, each with its name
 - **About sheet**: from the menu's title row: who made what, the exact build and the repository it came from, and a cheat sheet of the controls that have no button

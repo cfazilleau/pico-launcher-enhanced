@@ -3,6 +3,7 @@
 #include "picoLoaderBootstrap.h"
 #include "PicoLoaderProcess.h"
 #include "settings/SettingsProcess.h"
+#include "dsmenu/DsMenuProcess.h"
 #include "FileType/ExtensionFileTypeProvider.h"
 #include "FileType/FileType.h"
 #include "FileType/Nds/NdsRomHeader.h"
@@ -474,6 +475,17 @@ void RomBrowserController::HideMenu()
 void RomBrowserController::ShowAbout()
 {
     _stateMachine.Fire(RomBrowserStateTrigger::ShowAbout);
+}
+
+void RomBrowserController::GotoDsMenu()
+{
+    _appSettingsService->GetAppSettings().dsMenu.isEnabled = true;
+    _ioTaskQueue->Enqueue([this] (const vu8& cancelRequested)
+    {
+        _appSettingsService->Save();
+        return TaskResult<void>::Completed();
+    });
+    gProcessManager.Goto<DsMenuProcess>();
 }
 
 void RomBrowserController::HideAbout()

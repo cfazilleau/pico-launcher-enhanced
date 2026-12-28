@@ -438,6 +438,46 @@ void JsonGameDataService::RemoveEntry(const char* fileName)
     _version++;
 }
 
+bool JsonGameDataService::RenameEntry(const char* fileName, const char* newFileName, const char* newPath)
+{
+    if (!Find(fileName) || !isStorableFileName(newFileName))
+        return false;
+    if (strcasecmp(fileName, newFileName) != 0)
+        RemoveEntry(newFileName);
+    // looked up after the removal, which can move it
+    GameDataEntry* entry = Find(fileName);
+    entry->fileName = newFileName;
+    if (entry->path.GetString()[0] != 0)
+        entry->path = newPath;
+    FillIndex();
+    _version++;
+    return true;
+}
+
+bool JsonGameDataService::RenameFolder(const char* oldFolder, const char* newFolder)
+{
+    u32 oldLength = strlen(oldFolder);
+    u32 newLength = strlen(newFolder);
+    bool changed = false;
+    for (u32 i = 0; i < _entryCount; i++)
+    {
+        const char* path = _entries[i].path;
+        if (strncasecmp(path, oldFolder, oldLength) != 0 || path[oldLength] != '/')
+            continue;
+        const char* rest = path + oldLength;
+        char newPath[256];
+        if (newLength + strlen(rest) + 1 > sizeof(newPath))
+            continue;
+        strcpy(newPath, newFolder);
+        strcpy(newPath + newLength, rest);
+        _entries[i].path = (const char*)newPath;
+        changed = true;
+    }
+    if (changed)
+        _version++;
+    return changed;
+}
+
 // a multiple of the sector size, so FatFs writes each full chunk to the card
 // straight from it
 #define SAVE_CHUNK_SIZE (32 * 1024)

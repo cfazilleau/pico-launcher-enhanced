@@ -24,6 +24,8 @@ public:
     bool SetGameLanguage(const char* fileName, PicoLoaderGameLanguage gameLanguage,
         const char* gameCode = nullptr) override;
     void RemoveEntry(const char* fileName) override;
+    bool RenameEntry(const char* fileName, const char* newFileName, const char* newPath) override;
+    bool RenameFolder(const char* oldFolder, const char* newFolder) override;
     bool CloseOpenSession(u32 playSeconds) override;
     u32 GetEntryCount() const override { return _entryCount; }
     const GameDataEntry& GetEntryByIndex(u32 index) const override { return _entries[index]; }

@@ -27,6 +27,10 @@ public:
     /// @return \c true when the cover was loaded, or \c false when it should not be shown.
     bool IsLoaded() const { return _isLoaded; }
 
+    /// @brief The 128x96 pixels, in rows from the bottom up.
+    const u8* GetPixels() const { return _coverBuffer; }
+    const u16* GetPalette() const { return _palette; }
+
 private:
     u8 _coverBuffer[128 * 96] alignas(32);
     u16 _palette[256] alignas(32);
