@@ -118,6 +118,11 @@ static void usbThreadMain(void* arg)
                 setup.bRequest = (event >> 16) & 0xFF;
                 setup.bmRequestType = (event >> 24) & 0x7F;
                 setup.bmRequestType_bit.direction = direction;
+                // Changed for Pico Launcher Enhanced: the DSpico drops what was left of the last
+                // control transfer here. Kept as active, it would swallow the end of the next one,
+                // and the PC never gets its answer.
+                sInEndpoints[0].AbortTransfer();
+                sOutEndpoints[0].AbortTransfer();
                 dcd_event_setup_received(0, (const u8*)&setup, true);
             }
             else if ((event >> 28) == 2)
@@ -142,6 +147,12 @@ static void usbThreadMain(void* arg)
             else if (event == 1)
             {
                 // USB_EVENT_BUS_RESET
+                // Changed for Pico Launcher Enhanced: the DSpico has dropped all transfers.
+                for (u32 i = 0; i < 16; i++)
+                {
+                    sInEndpoints[i].AbortTransfer();
+                    sOutEndpoints[i].AbortTransfer();
+                }
                 dcd_event_bus_reset(0, TUSB_SPEED_FULL, true);
             }
             else if (event == 2)

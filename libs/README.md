@@ -1,3 +1,3 @@
 - `libtwl`: submodule.
 - `tinyusb`: submodule, [TinyUSB](https://github.com/hathach/tinyusb). `Makefile.arm7` builds only the parts a USB drive needs. MIT license.
-- `dspico-usb`: the DSpico platform code of the [DSpico USB examples](https://github.com/LNH-team/dspico-usb-examples), unchanged, with a `common.h` of our own. Zlib license.
+- `dspico-usb`: the DSpico platform code of the [DSpico USB examples](https://github.com/LNH-team/dspico-usb-examples), with a `common.h` of our own. Changed: a bus reset or a new setup packet drops the transfer it cut off (`AbortTransfer`). Zlib license.

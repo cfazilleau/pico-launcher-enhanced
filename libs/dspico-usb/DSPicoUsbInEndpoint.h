@@ -14,6 +14,10 @@ public:
     void BeginTransfer(const u8* buffer, u32 length);
     void ProcessTransferCompleteEvent(u32 transferredBytes);
 
+    /// @brief Forgets a transfer that a bus reset or a new setup packet has cut off.
+    ///        (Changed for Pico Launcher Enhanced, not in the original.)
+    void AbortTransfer();
+
 private:
     u8 _endpointAddress;
     u8 _currentDSPicoBuffer;

@@ -6,6 +6,7 @@
 #include <libtwl/rtos/rtosThread.h>
 #include "tusb.h"
 #include "device/dcd.h"
+#include "DSPicoUsb.h"
 #include "ipcChannels.h"
 #include "usbDriveData.h"
 #include "UsbStorage.h"
@@ -261,8 +262,18 @@ bool usbStorage_isActive()
 
 void usbStorage_shutDown()
 {
-    if (sIsInitialized)
-        dcd_deinit(0);
+    if (!sIsInitialized)
+        return;
+    // Not dcd_deinit(): after that command the DSpico's firmware hangs at the next reset of the
+    // card, which is when a game starts. A reset turns the port off by itself.
+    tud_disconnect();
+    dcd_edpt_close_all(0);
+    dcd_int_disable(0);
+    rtos_lockMutex(&gCardMutex);
+    card_romSetCmd(DSPICO_CMD_USB_COMMAND_CLEAR_EVENT_QUEUE);
+    card_romStartXfer(DSPICO_USB_DEFAULT_COMMAND_SETTINGS, false);
+    card_romWaitBusy();
+    rtos_unlockMutex(&gCardMutex);
 }
 
 // ---------------- what TinyUSB calls for the PC ----------------

@@ -21,6 +21,15 @@ void DSPicoUsbInEndpoint::BeginTransfer(const u8* buffer, u32 length)
     rtos_unlockMutex(&_mutex);
 }
 
+void DSPicoUsbInEndpoint::AbortTransfer()
+{
+    rtos_lockMutex(&_mutex);
+    {
+        _transferActive = false;
+    }
+    rtos_unlockMutex(&_mutex);
+}
+
 void DSPicoUsbInEndpoint::ProcessTransferCompleteEvent(u32 transferredBytes)
 {
     rtos_lockMutex(&_mutex);
