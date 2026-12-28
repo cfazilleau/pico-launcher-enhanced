@@ -374,9 +374,9 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
 
     const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(entry));
     if (data && data->favorite)
-        DsMenuArt::Heart(_canvas, x + 180, y + 5);
+        DsMenuArt::Heart(_canvas, x + 177, y + 5);
     if (data && data->completed)
-        DsMenuArt::Check(_canvas, x + (data->favorite ? 171 : 180), y + 5, 0x0A8A3A);
+        DsMenuArt::Check(_canvas, x + (data->favorite ? 168 : 177), y + 5, 0x0A8A3A);
     // more than the main save: there is something to the right
     if (showArrow && (game.saveSlots & ~1u))
         DsMenuArt::Arrow(_canvas, x + 195, y + 19, true, 0x888888);

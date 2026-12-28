@@ -420,9 +420,9 @@ void DsMenuArt::Heart(Canvas& canvas, int x, int y)
 void DsMenuArt::Check(Canvas& canvas, int x, int y, u32 color)
 {
     for (int i = 0; i < 3; i++)
-        canvas.Fill(x + i, y + 3 + i, 1, 2, color);
+        canvas.Fill(x + i, y + 2 + i, 1, 2, color);
     for (int i = 0; i < 4; i++)
-        canvas.Fill(x + 3 + i, y + 4 - i, 1, 2, color);
+        canvas.Fill(x + 3 + i, y + 3 - i, 1, 2, color);
 }
 
 void DsMenuArt::Arrow(Canvas& canvas, int x, int y, bool right, u32 color)
