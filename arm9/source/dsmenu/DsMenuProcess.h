@@ -153,6 +153,7 @@ private:
     bool _launchIsApp = false;
     /// @brief Set while the console's own menu is being started.
     std::unique_ptr<SystemMenu> _systemMenu;
+    SystemMenu::App _systemMenuApp = SystemMenu::App::Menu;
     bool _systemMenuUnpacking = false;
     volatile bool _systemMenuDone = false;
     volatile bool _systemMenuWorks = false;
@@ -292,6 +293,7 @@ private:
     u32 GetSelectedEntry() const;
     void LaunchGame(u32 game, int saveSlot);
     void OpenApp(bool pictoChat);
+    void StartSystemMenu(SystemMenu::App app);
     void UpdateSystemMenu();
     void OpenFolder(u32 folder);
     void ChangeBrightness();

@@ -12,14 +12,18 @@
 class SystemMenu
 {
 public:
+    /// @brief What to open. The values are what the menu's own code calls the two apps.
+    enum class App { Menu = 0, PictoChat = 2, DownloadPlay = 3 };
+
     /// @brief Asks the ARM7 for the firmware. It takes about half a second.
     /// @return \c false when there isn't enough memory.
     bool StartReading();
     bool IsRead() const { return _data->readDone; }
 
-    /// @brief Unpacks the menu's code. Only on the io thread.
+    /// @brief Unpacks the menu's code, and has it open an app right away. Only on the io
+    ///        thread. When the code isn't the expected one, the menu itself opens.
     /// @return \c false when this console's menu can't be started, such as that of a DSi.
-    bool Unpack();
+    bool Unpack(App app);
 
     /// @brief Goes to the menu, after a successful Unpack. Never returns.
     void Start();
@@ -44,4 +48,5 @@ private:
     void ApplyKeycode(u32* keycode);
     int NextByte();
     u32 UnpackPart(u32 offset, u8* out, u32 outSize);
+    void OpenAppDirectly(App app);
 };

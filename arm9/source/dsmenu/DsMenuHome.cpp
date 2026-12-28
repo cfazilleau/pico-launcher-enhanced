@@ -1000,7 +1000,19 @@ void DsMenuProcess::OpenApp(bool pictoChat)
     OpenPage(Page::Starting);
 }
 
-/// Starts the console's own menu once its code is read and unpacked.
+/// Goes to the console's own menu, or an app in it.
+void DsMenuProcess::StartSystemMenu(SystemMenu::App app)
+{
+    _systemMenu = std::make_unique<SystemMenu>();
+    _systemMenuApp = app;
+    if (!_systemMenu->StartReading())
+    {
+        _systemMenu.reset();
+        OpenQuestion(Question::PowerOff);
+    }
+}
+
+/// Starts it once its code is read and unpacked.
 void DsMenuProcess::UpdateSystemMenu()
 {
     if (!_systemMenuUnpacking)
@@ -1011,7 +1023,7 @@ void DsMenuProcess::UpdateSystemMenu()
         _systemMenuDone = false;
         _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
         {
-            _systemMenuWorks = _systemMenu->Unpack();
+            _systemMenuWorks = _systemMenu->Unpack(_systemMenuApp);
             _systemMenuDone = true;
             return TaskResult<void>::Completed();
         });

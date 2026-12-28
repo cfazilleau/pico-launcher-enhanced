@@ -25,7 +25,9 @@ On the touch screen, a first tap selects and a second one opens. Drag up and dow
 The list is kept in `/_pico/dsmenu.idx`, so it is there right away when the launcher starts. The card is read again each time, and the list follows when something changed. The file can be deleted at any time.
 
 ## PictoChat, DS Download Play and the DS button
-These are part of the console's own menu. The DS button and the two tiles restart the console into that menu, without turning it off. Nothing of the menu is in the launcher: it reads the menu's code from the console, checks it, and starts it the way the console does when it is turned on. The menu then sees no DS card, so to come back to the launcher, turn the console off and on.
+These are part of the console's own menu. The DS button restarts the console into that menu, without turning it off, and the two tiles go straight to PictoChat or DS Download Play, without the menu and the health warning. Nothing of the menu is in the launcher: it reads the menu's code from the console, checks it, and starts it the way the console does when it is turned on. For the two tiles it changes that copy in memory, so that the app opens in place of the menu; the console itself is never written to. The menu then sees no DS card, so to come back to the launcher, turn the console off and on.
+
+When the launcher doesn't recognize the menu's version, the tiles open the menu instead.
 
 When that code can't be read or doesn't pass the check, and on a DSi or 3DS, the launcher offers to turn the console off instead.
 

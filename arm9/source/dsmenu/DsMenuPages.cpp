@@ -1351,16 +1351,8 @@ void DsMenuProcess::AnswerQuestion()
     }
     if (_question == Question::Restart)
     {
-        _systemMenu = std::make_unique<SystemMenu>();
-        if (_systemMenu->StartReading())
-        {
-            OpenPage(Page::Working);
-        }
-        else
-        {
-            _systemMenu.reset();
-            OpenQuestion(Question::PowerOff);
-        }
+        OpenPage(Page::Working);
+        StartSystemMenu(SystemMenu::App::Menu);
         return;
     }
     // nothing may still be on its way to the card

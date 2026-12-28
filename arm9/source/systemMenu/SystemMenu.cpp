@@ -151,7 +151,55 @@ static u32 addToCrc16(u32 crc, const u8* data, u32 size)
     return crc;
 }
 
-bool SystemMenu::Unpack()
+/// PictoChat and Download Play are part of the menu. Its main function shows the menu
+/// until something is picked:
+///
+///     bl OpenMenu
+///     movs r5, #1
+///     ...
+///         if (r5) picked = UpdateMenu();
+///
+/// Leaving out the first call and putting the number of the app in place of the second
+/// starts the app the way the menu does, without the menu and the health warning.
+void SystemMenu::OpenAppDirectly(App app)
+{
+    // from after the call to OpenMenu to the first test of what was picked, with 0 for the
+    // halves of the calls, which differ between versions
+    static const u16 sMainLoop[] =
+    {
+        0x2501,         // movs r5, #1
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x2800, 0,      // cmp r0, #0; bne to the end
+        0x2D00, 0,      // cmp r5, #0; beq to what was picked
+        0, 0,           // bl UpdateMenu
+        0x1C04, 0x2C00, // adds r4, r0, #0; cmp r4, #0
+        0, 0x2C01,      // cmp r4, #1
+        0, 0x2C02,      // cmp r4, #2
+        0, 0x2C03       // cmp r4, #3
+    };
+    constexpr u32 LENGTH = sizeof(sMainLoop) / 2;
+    constexpr u32 UPDATE_MENU = 19;
+    constexpr u16 NOP = 0x46C0;
+
+    u16* code = (u16*)_arm9Code.get();
+    for (u32 i = 2; i + LENGTH <= _arm9Size / 2; i++)
+    {
+        u32 matching = 0;
+        while (matching < LENGTH && (sMainLoop[matching] == 0 || sMainLoop[matching] == code[i + matching]))
+            matching++;
+        // both have to be calls
+        if (matching < LENGTH || (code[i - 2] & 0xF800) != 0xF000 || (code[i - 1] & 0xF800) != 0xF800 ||
+            (code[i + UPDATE_MENU] & 0xF800) != 0xF000 || (code[i + UPDATE_MENU + 1] & 0xF800) != 0xF800)
+            continue;
+        code[i - 2] = NOP;
+        code[i - 1] = NOP;
+        code[i + UPDATE_MENU] = 0x2000 | (u32)app; // movs r0, #app
+        code[i + UPDATE_MENU + 1] = NOP;
+        return;
+    }
+}
+
+bool SystemMenu::Unpack(App app)
 {
     if (memcmp(_data->firmware + 8, "MAC", 3) != 0)
         return false;
@@ -173,6 +221,8 @@ bool SystemMenu::Unpack()
     u32 crc = addToCrc16(0xFFFF, _arm9Code.get(), _arm9Size);
     if (addToCrc16(crc, _arm7Code.get(), _arm7Size) != ReadHeader(6))
         return false;
+    if (app != App::Menu)
+        OpenAppDirectly(app);
     // what the two processors still need must stay whole while the code is copied
     return _arm9Address >= 0x02000000 && (_arm9Address & 0x3FFFFF) + _arm9Size <= 0x3FF800 &&
         _arm7Address >= 0x037F8000 && _arm7Address + _arm7Size <= 0x0380FE00;
