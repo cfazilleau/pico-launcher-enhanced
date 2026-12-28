@@ -27,16 +27,53 @@
 #define OVERLAY_MESSAGE_Y    0
 #define OVERLAY_SELECTOR_Y   32
 #define OVERLAY_MESSAGE_SIZE (256 * 32)
+#define OVERLAY_POPUP_Y      48
+#define OVERLAY_BAR_Y        144
+/// The sprites of the popup: one row of 64x64 and one of 64x32.
+#define POPUP_TILE_HEIGHT    96
 
-/// The message bar covers the bottom 19 lines.
-#define MESSAGE_Y           173
+#define MESSAGE_Y           162
+#define MESSAGE_HEIGHT      25
 #define MESSAGE_FRAMES      100
+
+/// Where the popup is, and how far below that it comes from. As in the DS menu.
+#define POPUP_X             25
+#define POPUP_Y             62
+#define POPUP_WIDTH         206
+#define POPUP_HEIGHT        67
+#define POPUP_TRAVEL        136
+#define BAR_Y               168
+#define BAR_TRAVEL          24
 
 /// Where the rows start to fade out.
 #define FADE_START_Y        168
 #define FADE_HEIGHT         24
 
 static u8 sOverlayTiles[OVERLAY_MESSAGE_SIZE + 256] alignas(32);
+static u8 sPopupTiles[256 * (POPUP_TILE_HEIGHT + 32)] alignas(32);
+
+/// The fade values of the home screen for each line, nullptr on other pages.
+static const u16* volatile sShownFadeTable = nullptr;
+
+static void startFade()
+{
+    dma_ntrStopDirect(0);
+    const u16* table = sShownFadeTable;
+    if (!table)
+        return;
+    // one value for each line, written while the line before it ends
+    REG_BLDALPHA = table[0];
+    dma_ntrSetParams(0, &table[1], &REG_BLDALPHA,
+        DMACNT_ENABLE | DMACNT_MODE_HBLANK | DMACNT_16BIT | DMACNT_REPEAT |
+        DMACNT_SRC_MODE_INCREMENT | DMACNT_DST_MODE_FIXED | DMACNT_COUNT(1));
+}
+
+static void vblankIrq(u32 irqMask)
+{
+    // also when drawing takes longer than a frame: the dma would go on after the table
+    startFade();
+    VBlank::NotifyIrq();
+}
 
 DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataService& gameDataService)
     : _appSettingsService(appSettingsService)
@@ -50,7 +87,7 @@ DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataS
     , _tileCache(&_ioTaskQueue, &_fileTypes)
     , _launcher(appSettingsService, gameDataService, _fileTypes, _ioTaskQueue)
     , _canvas(512, 256)
-    , _overlay(256, 64)
+    , _overlay(256, 192)
 {
     _pathToSelect[0] = 0;
     _message[0] = 0;
@@ -71,6 +108,7 @@ void DsMenuProcess::Run()
 
     SystemGraphics::StartLoading();
     InitVram();
+    rtos_setIrqFunc(RTOS_IRQ_VBLANK, vblankIrq);
     SystemGraphics::FinishLoading();
     InitDsMenuSounds();
     ApplyLook();
@@ -93,14 +131,13 @@ void DsMenuProcess::Run()
             break;
     }
 
-    // a save that waited for the one still being written
-    _ioTaskQueue.WaitForQueued();
-    _gameDataService.SavePendingAsync(&_ioTaskQueue);
-    _ioTaskQueue.WaitForQueued();
+    FinishSaving();
     _tileCache.Clear();
     _ioTaskQueue.StopThread();
     SystemGraphics::Unload();
 
+    gProcessManager.SetupDefaultVBlankHandler();
+    sShownFadeTable = nullptr;
     dma_ntrStopSafe(0);
     REG_BLDCNT = 0;
     REG_DISPCNT = 0x10000;
@@ -192,13 +229,25 @@ void DsMenuProcess::ApplyLook()
     _topScreen.SetColors(_colors);
     _overlay.ResetColors();
     _overlay.SetOrigin(0, 0);
-    _overlay.Clear(0, 0, 256, 64);
+    _overlay.Clear(0, 0, 256, 192);
     DsMenuArt::SelectorCorner(_overlay, 0, OVERLAY_SELECTOR_Y, _colors);
     _messageDrawn = false;
 }
 
+/// Nothing may still be on its way to the card when the launcher ends.
+void DsMenuProcess::FinishSaving()
+{
+    if (_settingsSaveFrames > 0)
+        SaveSettings();
+    _ioTaskQueue.WaitForQueued();
+    // a save that waited for the one still being written
+    _gameDataService.SavePendingAsync(&_ioTaskQueue);
+    _ioTaskQueue.WaitForQueued();
+}
+
 void DsMenuProcess::SaveSettings()
 {
+    _settingsSaveFrames = 0;
     _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
     {
         _appSettingsService.Save();
@@ -271,6 +320,11 @@ void DsMenuProcess::UpdateLibrary()
             if (_target != GameLibrary::NO_ENTRY)
                 strcpy(target, _library->GetPath(_target));
         }
+        else if (_settings.showFolders)
+        {
+            // the one that was open the last time
+            strcpy(folder, _settings.folder);
+        }
         // the index may still be written from the old one
         _ioTaskQueue.WaitForQueued();
         _library = std::move(_newLibrary);
@@ -329,13 +383,13 @@ void DsMenuProcess::MoveTo(int& value, int target)
     if (distance > -160 && distance < 160)
         value = target;
     else
-        value += distance * 87 / 256;
+        value += (int)((s64)distance * 87 / 256); // a list of thousands is too long for an int
 }
 
 void DsMenuProcess::Say(const char* text)
 {
     StringUtil::Copy(_message, text, sizeof(_message));
-    Canvas::FitText(_message, sizeof(_message), 244);
+    Canvas::FitText(_message, sizeof(_message), 220);
     _messageFrames = MESSAGE_FRAMES;
     _messageDrawn = false;
 }
@@ -369,6 +423,8 @@ void DsMenuProcess::Update()
 {
     _gameDataService.SavePendingAsync(&_ioTaskQueue);
     UpdateLibrary();
+    if (_settingsSaveFrames > 0 && --_settingsSaveFrames == 0)
+        SaveSettings();
     if (_operation != Operation::None && _operationDone)
         FinishOperation();
 
@@ -401,7 +457,9 @@ void DsMenuProcess::Update()
     if (!_exit && !_pageOpening && _pageFade < 12)
     {
         UpdateTouch();
-        if (_page == Page::Home)
+        if (_popupOpen)
+            HandlePopupKeys();
+        else if (_page == Page::Home)
             HandleHomeKeys();
         else
             HandlePageKeys();
@@ -439,13 +497,17 @@ void DsMenuProcess::UpdateTouch()
     else if (_touching && _inputRepeater.GetCurrentTouchPoint(point))
     {
         _touchPoint = point;
-        if (_page == Page::Home)
+        if (_page == Page::Home && !_popupOpen)
             HandleDrag();
     }
     else if (_touching && !_inputRepeater.Current(InputKey::Touch))
     {
         _touching = false;
-        if (_page != Page::Home)
+        if (_popupOpen)
+        {
+            HandlePopupTap(_touchStart);
+        }
+        else if (_page != Page::Home)
         {
             HandlePageTap(_touchStart);
         }
@@ -504,6 +566,9 @@ void DsMenuProcess::DrawSelector(const Rect& rect, bool scrolls)
         MoveTo(_selector[i], target[i]);
     int left = (_selector[0] + 128) >> 8, top = (_selector[1] + 128) >> 8;
     int right = (_selector[0] + _selector[2] + 128) >> 8, bottom = (_selector[1] + _selector[3] + 128) >> 8;
+    // the popup has buttons of its own
+    if (_popupOpen)
+        return;
     if (scrolls)
     {
         int viewX = (_viewX + 128) >> 8, viewY = (_viewY + 128) >> 8;
@@ -528,6 +593,7 @@ void DsMenuProcess::DrawSelector(const Rect& rect, bool scrolls)
 
 void DsMenuProcess::DrawOverlay()
 {
+    UpdatePopup();
     if (_messageFrames > 0)
     {
         _messageFrames--;
@@ -536,12 +602,14 @@ void DsMenuProcess::DrawOverlay()
             _messageDrawn = true;
             _overlayChanged = true;
             _overlay.Clear(0, OVERLAY_MESSAGE_Y, 256, 32);
-            _overlay.Fill(0, OVERLAY_MESSAGE_Y, 256, 192 - MESSAGE_Y, DsMenuArt::INK);
-            _overlay.TextCentered(128, OVERLAY_MESSAGE_Y + 6, _message, 0xFFFFFF);
+            // as wide as the text needs, and never narrower than it is high
+            int width = std::max(Canvas::MeasureText(_message) + 28, 41) | 1;
+            DsMenuArt::Panel(_overlay, 128 - width / 2, OVERLAY_MESSAGE_Y, width, MESSAGE_HEIGHT);
+            _overlay.TextCentered(129, OVERLAY_MESSAGE_Y + 8, _message, 0xF8F8F8);
         }
         // comes up from the edge of the screen and goes back there
         int moving = std::min(_messageFrames, MESSAGE_FRAMES - 1 - _messageFrames);
-        AddMessageSprites(std::max(MESSAGE_Y, 188 - moving * 4));
+        AddOverlaySprites(std::max(MESSAGE_Y, 192 - moving * 4), 0, false);
     }
 
     // done here, to have more of the vblank for the rows
@@ -554,20 +622,74 @@ void DsMenuProcess::DrawOverlay()
     }
 }
 
-void DsMenuProcess::AddMessageSprites(int y)
+/// Asks something in a panel that comes up from below, as the DS menu does. What is behind
+/// it stays.
+void DsMenuProcess::OpenPopup(const char* line1, const char* line2, const char* line3)
 {
+    _overlay.Clear(0, OVERLAY_POPUP_Y, 256, POPUP_TILE_HEIGHT);
+    DsMenuArt::Panel(_overlay, POPUP_X, OVERLAY_POPUP_Y, POPUP_WIDTH, POPUP_HEIGHT);
+    const char* lines[3] = { line1, line2, line3 };
+    int count = line3 ? 3 : 2;
+    for (int i = 0; i < count; i++)
+    {
+        char text[256];
+        StringUtil::Copy(text, lines[i], sizeof(text));
+        Canvas::FitText(text, sizeof(text), POPUP_WIDTH - 14);
+        _overlay.TextCentered(128, OVERLAY_POPUP_Y + 35 - count * 6 + i * 12, text, 0xF8F8F8);
+    }
+    _overlay.SetOrigin(0, OVERLAY_BAR_Y - BAR_Y);
+    DsMenuArt::BottomBar(_overlay, _colors, GetDsText(DsText::CancelHint), GetDsText(DsText::YesHint), 0x000000);
+    _overlay.SetOrigin(0, 0);
+
+    u8* tiles = sPopupTiles;
+    for (int i = 0; i < 4; i++, tiles += 64 * 64)
+        _overlay.CopyAsTiles(i * 64, OVERLAY_POPUP_Y, 8, 8, tiles);
+    for (int i = 0; i < 4; i++, tiles += 64 * 32)
+        _overlay.CopyAsTiles(i * 64, OVERLAY_POPUP_Y + 64, 8, 4, tiles);
+    for (int i = 0; i < 4; i++, tiles += 64 * 32)
+        _overlay.CopyAsTiles(i * 64, OVERLAY_BAR_Y, 8, 4, tiles);
+    DC_FlushRange(sPopupTiles, sizeof(sPopupTiles));
+    _popupChanged = true;
+    _popupOpen = true;
+    _popupOffset = POPUP_TRAVEL;
+    _barOffset = BAR_TRAVEL;
+}
+
+void DsMenuProcess::UpdatePopup()
+{
+    if (_popupOpen)
+    {
+        _popupOffset = std::max(_popupOffset - 8, 0);
+        _barOffset = std::max(_barOffset - 2, 0);
+    }
+    else
+    {
+        _popupOffset = std::min(_popupOffset + 8, POPUP_TRAVEL);
+        _barOffset = std::min(_barOffset + 2, BAR_TRAVEL);
+    }
+    int firstTile = sizeof(sOverlayTiles) / 128;
+    AddOverlaySprites(POPUP_Y + _popupOffset, firstTile, true);
+    AddOverlaySprites(POPUP_Y + 64 + _popupOffset, firstTile + 256 * 64 / 128, false);
+    AddOverlaySprites(BAR_Y + _barOffset, firstTile + 256 * POPUP_TILE_HEIGHT / 128, false);
+}
+
+/// A row of four sprites, 64x64 or 64x32, as wide as the screen.
+void DsMenuProcess::AddOverlaySprites(int y, int firstTile, bool isTall)
+{
+    if (y >= 192)
+        return;
     gfx_oam_entry_t* oam = _oam.AllocOams(4);
     for (int i = 0; i < 4; i++)
     {
-        oam[i].attr0 = GFX_OAM_ATTR0_Y(y) | GFX_OAM_ATTR0_PLTT256 | GFX_OAM_ATTR0_SHAPE_64_32;
-        oam[i].attr1 = GFX_OAM_ATTR1_X(i * 64) | GFX_OAM_ATTR1_SIZE_64_32;
-        oam[i].attr2 = i * 64 * 32 / 128;
+        oam[i].attr0 = GFX_OAM_ATTR0_Y(y) | GFX_OAM_ATTR0_PLTT256 |
+            (isTall ? GFX_OAM_ATTR0_SHAPE_64_64 : GFX_OAM_ATTR0_SHAPE_64_32);
+        oam[i].attr1 = GFX_OAM_ATTR1_X(i * 64) | (isTall ? GFX_OAM_ATTR1_SIZE_64_64 : GFX_OAM_ATTR1_SIZE_64_32);
+        oam[i].attr2 = firstTile + i * 64 * (isTall ? 64 : 32) / 128;
     }
 }
 
 void DsMenuProcess::VBlank()
 {
-    dma_ntrStopDirect(0);
     _inputProvider.Sample();
     _inputRepeater.Update();
     _oam.Apply(GFX_OAM_MAIN);
@@ -577,20 +699,19 @@ void DsMenuProcess::VBlank()
     {
         viewX = (_viewX + 128) >> 8;
         viewY = (_viewY + 128) >> 8;
-        // one value for each line, written while the line before it ends
-        const u16* fadeTable = _fadeTables[_fadeTableToShow];
-        REG_BLDALPHA = fadeTable[0];
-        dma_ntrSetParams(0, &fadeTable[1], &REG_BLDALPHA,
-            DMACNT_ENABLE | DMACNT_MODE_HBLANK | DMACNT_16BIT | DMACNT_REPEAT |
-            DMACNT_SRC_MODE_INCREMENT | DMACNT_DST_MODE_FIXED | DMACNT_COUNT(1));
+        sShownFadeTable = _fadeTables[_fadeTableToShow];
+        startFade();
     }
     else
     {
+        sShownFadeTable = nullptr;
+        startFade();
         REG_BLDALPHA = 16;
     }
     REG_BG2X = viewX << 8;
     REG_BG2Y = viewY << 8;
-    REG_BG0HOFS = viewX % 48;
+    // the squares line up with the tiles on both halves
+    REG_BG0HOFS = viewX * 240 / 256 % 48;
     REG_BG0VOFS = ((viewY % 48) + 48) % 48;
 
     if (_exit || _fadeToWhite)
@@ -610,17 +731,19 @@ void DsMenuProcess::VBlank()
     REG_MASTER_BRIGHT_SUB = 0x4000 | _screenFade;
 
     _canvas.Upload(GFX_BG_MAIN, GFX_PLTT_BG_MAIN);
-    if (_overlayChanged)
-    {
-        _overlayChanged = false;
+    if (_overlayChanged || _popupChanged)
         UploadOverlay();
-    }
     _topScreen.VBlank();
 }
 
 void DsMenuProcess::UploadOverlay()
 {
-    dma_ntrCopy32(3, sOverlayTiles, GFX_OBJ_MAIN, sizeof(sOverlayTiles));
+    if (_overlayChanged)
+        dma_ntrCopy32(3, sOverlayTiles, GFX_OBJ_MAIN, sizeof(sOverlayTiles));
+    if (_popupChanged)
+        dma_ntrCopy32(3, sPopupTiles, (vu8*)GFX_OBJ_MAIN + sizeof(sOverlayTiles), sizeof(sPopupTiles));
+    _overlayChanged = false;
+    _popupChanged = false;
     // dma can't read the stack
     static u16 sPalette[256] alignas(32);
     memcpy(sPalette, _overlay.GetPaletteData(), sizeof(sPalette));

@@ -56,6 +56,11 @@ public:
     ///        none of its saves has either. Valid until the next mutation.
     virtual const GameSaveInfo* GetSaveInfo(const char* fileName, u32 saveSlot) const = 0;
 
+    /// @brief Names one of the game's saves, or takes its name away with "". It is only
+    ///        shown, the file keeps its own. The caller should then save.
+    /// @param name At most GameSaveInfo::kMaxNameBytes long.
+    virtual void SetSaveName(const char* fileName, u32 saveSlot, const char* name) = 0;
+
     /// @brief Notes the save a game is starting on. Call it before SetSaveSlot and
     ///        RecordLaunch: the first time a game's saves get dates, the save of the
     ///        last launch takes the game's lastPlayed. A new save drops the name and

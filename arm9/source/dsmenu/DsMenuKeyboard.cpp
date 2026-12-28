@@ -111,6 +111,10 @@ void DsMenuProcess::OpenKeyboard(Operation operation)
         if (extension)
             *extension = 0;
     }
+    else if (operation == Operation::RenameSave)
+    {
+        GetSaveName(_target, _targetSlot, _input, sizeof(_input));
+    }
     _shift = false;
     _caps = false;
     _keyTab = 0;
@@ -381,7 +385,8 @@ void DsMenuProcess::DrawKeyboardButton(const Key& key, bool isOn)
 
 void DsMenuProcess::DrawKeyboard()
 {
-    DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename : DsText::NewFolder),
+    DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename :
+        _operationToName == Operation::RenameSave ? DsText::RenameSave : DsText::NewFolder),
         GetDsText(DsText::EraseHint), GetDsText(DsText::InputHint));
     // with black text here
     DsMenuArt::BottomBar(_canvas, _colors, GetDsText(DsText::EraseHint), GetDsText(DsText::InputHint), 0x000000);
@@ -523,8 +528,10 @@ void DsMenuProcess::PressKey(int index)
 
 void DsMenuProcess::Type(const char* letter)
 {
-    // no file name can have these
-    if (strchr("\\/:*?\"<>|", letter[0]) || strlen(_input) + strlen(letter) + strlen(GetInputExtension()) >= sizeof(_input))
+    // the name of a save is only a label, but no file name can have these
+    bool isLabel = _operationToName == Operation::RenameSave;
+    u32 length = strlen(_input) + strlen(letter) + strlen(GetInputExtension());
+    if ((!isLabel && strchr("\\/:*?\"<>|", letter[0])) || length > (isLabel ? GameSaveInfo::kMaxNameBytes : sizeof(_input) - 1))
     {
         PlaySound(DsMenuSound::Refuse);
         return;
@@ -558,6 +565,20 @@ void DsMenuProcess::FinishKeyboard()
     int spaces = strspn(_input, " ");
     memmove(_input, _input + spaces, length - spaces + 1);
     _pageChanged = true;
+    if (_operationToName == Operation::RenameSave)
+    {
+        // without a name it goes back to the one it had at first
+        _gameDataService.SetSaveName(_library->GetName(_target), _targetSlot, "");
+        char name[GameSaveInfo::kMaxNameBytes + 24];
+        GetSaveName(_target, _targetSlot, name, sizeof(name));
+        if (strcmp(_input, name) != 0)
+            _gameDataService.SetSaveName(_library->GetName(_target), _targetSlot, _input);
+        _gameDataService.SaveAsync(&_ioTaskQueue);
+        PlaySound(DsMenuSound::Select);
+        Say(DsText::Done);
+        BackToHome();
+        return;
+    }
     if (_input[0] == 0)
     {
         PlaySound(DsMenuSound::Refuse);

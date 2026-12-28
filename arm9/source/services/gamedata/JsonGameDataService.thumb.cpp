@@ -366,6 +366,18 @@ const GameSaveInfo* JsonGameDataService::GetSaveInfo(const char* fileName, u32 s
     return gameSaves ? &gameSaves->saves[saveSlot] : nullptr;
 }
 
+void JsonGameDataService::SetSaveName(const char* fileName, u32 saveSlot, const char* name)
+{
+    if (saveSlot > kMaxSaveSlot || (!name[0] && !GetSaveInfo(fileName, saveSlot)))
+        return;
+    auto* entry = GetOrCreateEntry(fileName, nullptr);
+    auto* gameSaves = entry ? GetOrCreateGameSaves(*entry) : nullptr;
+    if (!gameSaves)
+        return;
+    gameSaves->saves[saveSlot].name = name;
+    _version++;
+}
+
 bool JsonGameDataService::RecordSaveLaunch(const char* fileName, u32 saveSlot, bool newSave,
     const char* lastPlayedDateTime, const char* gameCode)
 {

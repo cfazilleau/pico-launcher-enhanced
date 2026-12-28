@@ -6,6 +6,7 @@
 #include "core/mini-printf.h"
 #include "backlightIpc.h"
 #include "romBrowser/FileType/Nds/NdsFileType.h"
+#include "systemMenu/SystemGraphics.h"
 #include "DsMenuProcess.h"
 
 /// Dumps of the player's own, which the tiles start when they are there.
@@ -16,6 +17,9 @@
 #define TILE_X          33
 #define TILE_Y          1
 #define HALF_TILE_X     129
+
+/// The settings aren't written for every press on the way, only after the last one.
+#define SETTINGS_SAVE_FRAMES    60
 
 /// The list of games of the current folder, or of the whole card.
 void DsMenuProcess::BuildItems()
@@ -52,6 +56,16 @@ void DsMenuProcess::BuildItems()
         int order = GameLibrary::CompareNames(library.GetName(a), library.GetName(b));
         return order != 0 ? order < 0 : a < b;
     });
+    if (_settings.showFolders)
+    {
+        const char* path = _folder == GameLibrary::NO_ENTRY ? "" : library.GetPath(_folder);
+        if (strcmp(path, _settings.folder) != 0)
+        {
+            // the launcher starts in it the next time
+            _settings.folder = path;
+            _settingsSaveFrames = SETTINGS_SAVE_FRAMES;
+        }
+    }
     FindLastGame();
     _row = std::clamp(_row, 0, GetRowCount() - 1);
     _column = 0;
@@ -103,14 +117,13 @@ void DsMenuProcess::SelectPath(const char* path)
 
 int DsMenuProcess::GetFirstItemRow() const
 {
-    bool appsOnTop = _folder == GameLibrary::NO_ENTRY && _settings.appsPosition == DsMenuAppsPosition::Top;
-    return appsOnTop ? 3 : 2;
+    return _settings.appsPosition == DsMenuAppsPosition::Top ? 3 : 2;
 }
 
 int DsMenuProcess::GetRowCount() const
 {
     int count = GetFirstItemRow() + std::max<int>(_itemCount, 1);
-    if (_folder == GameLibrary::NO_ENTRY && _settings.appsPosition == DsMenuAppsPosition::Bottom)
+    if (_settings.appsPosition == DsMenuAppsPosition::Bottom)
         count++;
     return count;
 }
@@ -122,8 +135,6 @@ DsMenuProcess::RowType DsMenuProcess::GetRow(int row, u32& entry) const
         return RowType::Buttons;
     if (row == 1)
     {
-        if (_folder != GameLibrary::NO_ENTRY)
-            return RowType::Parent;
         entry = _lastGame;
         return RowType::LastGame;
     }
@@ -210,7 +221,7 @@ void DsMenuProcess::UpdatePreview()
         return;
     u32 game = _page != Page::Home ? _target : _savesOpen ? _savesGame : GameLibrary::NO_ENTRY;
     bool isSettings = _page == Page::Settings;
-    if (isSettings || (_page == Page::Question && _question != Question::Delete) || !_library ||
+    if (isSettings || !_library ||
         (game != GameLibrary::NO_ENTRY && _library->GetEntry(game).isFolder))
     {
         game = GameLibrary::NO_ENTRY;
@@ -249,10 +260,9 @@ void DsMenuProcess::UpdateHome()
     MoveTo(_viewY, (_savesOpen ? _savesTop + _savesScroll : _scroll) * 256);
     if (_viewX == 0 && !_savesOpen && _savesGame != GameLibrary::NO_ENTRY)
     {
-        // its left edge is in view next to the games
         _savesGame = GameLibrary::NO_ENTRY;
         _canvas.SetOrigin(0, 0);
-        _canvas.Clear(248, 0, 264, 256);
+        _canvas.Clear(SAVES_X, 0, 256, 256);
     }
 
     _canvas.SetOrigin(0, 0);
@@ -377,7 +387,7 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
 bool DsMenuProcess::DrawHomeRow(int row)
 {
     _canvas.SetOrigin(0, GetRowTop(row));
-    _canvas.Clear(0, 0, 248, ROW_HEIGHT);
+    _canvas.Clear(0, 0, 256, ROW_HEIGHT);
     bool isComplete = true;
     if (row < GetRowCount())
     {
@@ -399,13 +409,6 @@ bool DsMenuProcess::DrawHomeRow(int row)
                 DrawTileText(TILE_X, TILE_Y, _library ? GetDsText(DsText::NoGamePlayed) : "", nullptr, nullptr, true);
                 break;
             }
-            case RowType::Parent:
-            {
-                DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
-                DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6, true);
-                DrawTileText(TILE_X, TILE_Y, GetDsText(DsText::ParentFolder), _library->GetName(_folder), nullptr, false);
-                break;
-            }
             case RowType::Apps:
             {
                 DsMenuArt::PictoChatTile(_canvas, TILE_X, TILE_Y);
@@ -420,6 +423,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
                 char text[32];
                 mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(games == 1 ? DsText::Game : DsText::Games));
                 DrawTileText(TILE_X, TILE_Y, _library->GetName(entry), text, nullptr, _library->GetEntry(entry).isHidden);
+                DsMenuArt::Arrow(_canvas, TILE_X + 195, TILE_Y + 19, true, 0x888888);
                 break;
             }
             case RowType::Game:
@@ -429,10 +433,17 @@ bool DsMenuProcess::DrawHomeRow(int row)
             }
             case RowType::Message:
             {
-                _canvas.TextCentered(128, TILE_Y + 19, GetDsText(_library ? DsText::NoGames : DsText::Reading),
+                _canvas.TextCentered(128, TILE_Y + 19, GetDsText(!_library ? DsText::Reading :
+                    _folder != GameLibrary::NO_ENTRY ? DsText::EmptyFolder : DsText::NoGames),
                     DsMenuArt::INK_DIM);
                 break;
             }
+        }
+        // left goes up from here
+        if (row >= GetFirstItemRow() && row < GetFirstItemRow() + std::max<int>(_itemCount, 1) &&
+            _folder != GameLibrary::NO_ENTRY)
+        {
+            DsMenuArt::Arrow(_canvas, TILE_X - 10, TILE_Y + 19, false, 0x888888);
         }
     }
     _canvas.SetOrigin(0, 0);
@@ -443,7 +454,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
 {
     bool isComplete = true;
     _canvas.SetOrigin(SAVES_X, _savesTop + GetRowTop(row));
-    _canvas.Clear(8, 0, 256, ROW_HEIGHT);
+    _canvas.Clear(0, 0, 256, ROW_HEIGHT);
     const char* gameName = _library->GetName(_savesGame);
     if (row == 0)
     {
@@ -554,10 +565,20 @@ void DsMenuProcess::HandleHomeKeys()
     {
         _column--;
     }
+    else if (_inputRepeater.Triggered(InputKey::DpadLeft) && _row > 0 && _folder != GameLibrary::NO_ENTRY)
+    {
+        LeaveFolder();
+        return;
+    }
     else if (_inputRepeater.Triggered(InputKey::DpadRight))
     {
         if (type == RowType::Game || (type == RowType::LastGame && entry != GameLibrary::NO_ENTRY))
             OpenSaves(entry);
+        else if (type == RowType::Folder)
+        {
+            OpenFolder(entry);
+            return;
+        }
         else if ((type == RowType::Buttons && _column < 2) || (type == RowType::Apps && _column < 1))
             _column++;
     }
@@ -578,7 +599,7 @@ void DsMenuProcess::HandleHomeKeys()
     {
         if (_folder != GameLibrary::NO_ENTRY)
         {
-            OpenFolder(_library->GetEntry(_folder).folder);
+            LeaveFolder();
             return;
         }
         _row = 1;
@@ -593,7 +614,7 @@ void DsMenuProcess::HandleHomeKeys()
     else if (_inputRepeater.Triggered(InputKey::Y))
     {
         if (_library)
-            OpenFileMenu(entry);
+            OpenFileMenu(entry, -1);
         return;
     }
     else if (_inputRepeater.Triggered(InputKey::Start))
@@ -623,7 +644,7 @@ void DsMenuProcess::HandleSavesKeys()
     else if (_inputRepeater.Triggered(InputKey::X))
         OpenCheats(_savesGame, _saveSlots[_savesRow]);
     else if (_inputRepeater.Triggered(InputKey::Y))
-        OpenFileMenu(_savesGame);
+        OpenFileMenu(_savesGame, _saveSlots[_savesRow] == _newSaveSlot ? -1 : _saveSlots[_savesRow]);
     if (_page == Page::Home && _savesOpen && _savesRow != oldRow)
     {
         PlaySound(DsMenuSound::Move);
@@ -659,6 +680,14 @@ void DsMenuProcess::HandleDrag()
                     ScrollToSelection();
                     OpenSaves(entry);
                 }
+                else if (type == RowType::Folder)
+                {
+                    OpenFolder(entry);
+                }
+            }
+            else if (!_savesOpen && dx > 0 && _folder != GameLibrary::NO_ENTRY)
+            {
+                LeaveFolder();
             }
         }
     }
@@ -708,6 +737,12 @@ void DsMenuProcess::HandleHomeTap(const Point& point)
         ActivateRow();
         return;
     }
+    // the little arrow on the left
+    if (point.x < 32 && row >= GetFirstItemRow() && _folder != GameLibrary::NO_ENTRY)
+    {
+        LeaveFolder();
+        return;
+    }
     if (row >= GetRowCount() || point.x < 32 || point.x >= 248)
         return;
     u32 entry;
@@ -716,6 +751,8 @@ void DsMenuProcess::HandleHomeTap(const Point& point)
     if (point.x >= 226)
     {
         // the little arrow
+        if (type == RowType::Folder)
+            OpenFolder(entry);
         if (entry == GameLibrary::NO_ENTRY || type == RowType::Folder)
             return;
         _row = row;
@@ -759,11 +796,6 @@ void DsMenuProcess::ActivateRow()
             LaunchGame(entry, GetLastSlot(entry));
             break;
         }
-        case RowType::Parent:
-        {
-            OpenFolder(_library->GetEntry(_folder).folder);
-            break;
-        }
         case RowType::Folder:
         {
             OpenFolder(entry);
@@ -787,8 +819,10 @@ void DsMenuProcess::ChangeBrightness()
     // from full brightness, which is what an unset level is taken for, to the lowest
     settings.backlightLevel = settings.backlightLevel < 0 ? 0 : (settings.backlightLevel + 1) % 4;
     backlight_setLevel(settings.backlightLevel);
-    InvalidateHome();
-    SaveSettings();
+    // the picture of the console's menu is the same for every level
+    if (!SystemGraphics::IsLoaded())
+        InvalidateHome();
+    _settingsSaveFrames = SETTINGS_SAVE_FRAMES;
 }
 
 /// The save the game was last started on.
@@ -913,18 +947,26 @@ void DsMenuProcess::CloseSaves()
     _savesOpen = false;
 }
 
+/// Shows what is in a folder, below the same tiles as always.
 void DsMenuProcess::OpenFolder(u32 folder)
 {
-    u32 oldFolder = _folder;
-    _folder = folder;
-    _row = 1;
-    BuildItems();
-    _scroll = 0;
-    // going up ends on the folder that was open
-    if (oldFolder != GameLibrary::NO_ENTRY && _library->GetEntry(oldFolder).folder == folder)
-        SelectPath(_library->GetPath(oldFolder));
     PlaySound(DsMenuSound::Select);
+    _folder = folder;
+    BuildItems();
+    _row = GetFirstItemRow();
+    // with its first game or folder right at the top
+    _scroll = GetMaxScroll();
+    Say(folder == GameLibrary::NO_ENTRY ? GetDsText(DsText::SdCard) : _library->GetName(folder));
     OpenPage(Page::Home);
+}
+
+/// Goes up, to the folder that was open.
+void DsMenuProcess::LeaveFolder()
+{
+    u32 oldFolder = _folder;
+    OpenFolder(_library->GetEntry(oldFolder).folder);
+    PlaySound(DsMenuSound::Back);
+    SelectPath(_library->GetPath(oldFolder));
 }
 
 /// To the next or previous first letter in the list.
@@ -1027,9 +1069,7 @@ void DsMenuProcess::UpdateSystemMenu()
         _fadeToWhite = true;
         if (_screenFade < 16)
             return;
-        // nothing may still be on its way to the card
-        _gameDataService.SavePendingAsync(&_ioTaskQueue);
-        _ioTaskQueue.WaitForQueued();
+        FinishSaving();
         _systemMenu->Start();
     }
     _systemMenu.reset();

@@ -19,6 +19,7 @@ public:
         const char* fullPath, const char* lastPlayedDateTime) override;
     bool SetSaveSlot(const char* fileName, u32 saveSlot, const char* gameCode = nullptr) override;
     const GameSaveInfo* GetSaveInfo(const char* fileName, u32 saveSlot) const override;
+    void SetSaveName(const char* fileName, u32 saveSlot, const char* name) override;
     bool RecordSaveLaunch(const char* fileName, u32 saveSlot, bool newSave,
         const char* lastPlayedDateTime, const char* gameCode = nullptr) override;
     bool SetGameLanguage(const char* fileName, PicoLoaderGameLanguage gameLanguage,

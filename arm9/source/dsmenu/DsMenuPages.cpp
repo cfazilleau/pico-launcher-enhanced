@@ -23,7 +23,7 @@ void DsMenuProcess::BackToHome()
 
 void DsMenuProcess::UpdatePage()
 {
-    if (_page == Page::Cheats && !_cheatsShown && _cheatsReady)
+    if (_page == Page::Cheats && !_cheatsShown && _cheatsRead == _cheatsAsked)
     {
         _cheatsShown = true;
         _cheatLevel = 0;
@@ -71,7 +71,6 @@ void DsMenuProcess::DrawPage()
         case Page::Move: DrawMove(); break;
         case Page::Keyboard: DrawKeyboard(); break;
         case Page::Cheats: DrawCheats(); break;
-        case Page::Question: DrawQuestion(); break;
         case Page::Starting: DrawStarting(); break;
         default:
         {
@@ -142,8 +141,6 @@ DsMenuProcess::Rect DsMenuProcess::GetPageSelection() const
     {
         case Page::File:
             return { 14 + _item / 3 * 114, 78 + _item % 3 * 30, 114, 26 };
-        case Page::Question:
-            return { 39 + _item * 96, 121, 82, 32 };
         default:
             return { 14, 23 + (_item - _itemScroll) * 24, 228, 26 };
     }
@@ -211,23 +208,6 @@ void DsMenuProcess::HandlePageKeys()
                 GoBack();
             break;
         }
-        case Page::Question:
-        {
-            if (_inputRepeater.Triggered(InputKey::DpadLeft | InputKey::DpadRight))
-            {
-                _item ^= 1;
-                PlaySound(DsMenuSound::Move);
-            }
-            else if (_inputRepeater.Triggered(InputKey::A))
-            {
-                AnswerQuestion();
-            }
-            else if (_inputRepeater.Triggered(InputKey::B))
-            {
-                GoBack();
-            }
-            break;
-        }
         default:
             break;
     }
@@ -236,13 +216,12 @@ void DsMenuProcess::HandlePageKeys()
 /// What B does.
 void DsMenuProcess::GoBack()
 {
-    PlaySound(_page == Page::Question || _page == Page::Keyboard ? DsMenuSound::Cancel : DsMenuSound::Back);
+    PlaySound(_page == Page::Keyboard ? DsMenuSound::Cancel : DsMenuSound::Back);
     if (_page == Page::Settings)
     {
         CloseSettings();
     }
-    else if (_page == Page::Move || _page == Page::Keyboard ||
-        (_page == Page::Question && _question == Question::Delete))
+    else if (_page == Page::Move || _page == Page::Keyboard)
     {
         OpenPage(Page::File);
     }
@@ -293,8 +272,6 @@ void DsMenuProcess::HandlePageTap(const Point& point)
             PressKey(_item);
         else if (_page == Page::Cheats)
             TurnCheatsOff();
-        else if (_page == Page::Question)
-            AnswerQuestion();
         return;
     }
     switch (_page)
@@ -327,19 +304,6 @@ void DsMenuProcess::HandlePageTap(const Point& point)
                 {
                     _item = i;
                     ActivateFileMenu();
-                    return;
-                }
-            }
-            break;
-        }
-        case Page::Question:
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                if (isIn(x, y, 39 + i * 96, 121, 82, 32))
-                {
-                    _item = i;
-                    AnswerQuestion();
                     return;
                 }
             }
@@ -437,7 +401,7 @@ void DsMenuProcess::CloseSettings()
 
 // ---------------- file menu ----------------
 
-void DsMenuProcess::OpenFileMenu(u32 entry)
+void DsMenuProcess::OpenFileMenu(u32 entry, int saveSlot)
 {
     if (_scanRunning)
     {
@@ -448,6 +412,7 @@ void DsMenuProcess::OpenFileMenu(u32 entry)
     }
     PlaySound(DsMenuSound::Open);
     _target = entry;
+    _targetSlot = saveSlot;
     OpenPage(Page::File);
 }
 
@@ -502,7 +467,8 @@ void DsMenuProcess::DrawFileMenu()
 
     const DsText names[FILE_MENU_COUNT] =
     {
-        DsText::Rename, DsText::Move, DsText::NewFolder,
+        DsText::Rename, DsText::Move,
+        _targetSlot >= 0 ? DsText::RenameSave : DsText::NewFolder,
         data && data->favorite ? DsText::NotFavorite : DsText::Favorite,
         data && data->completed ? DsText::NotCompleted : DsText::Completed,
         DsText::Delete
@@ -566,7 +532,7 @@ void DsMenuProcess::ActivateFileMenu()
             OpenMove();
             break;
         case 2:
-            OpenKeyboard(Operation::NewFolder);
+            OpenKeyboard(_targetSlot >= 0 ? Operation::RenameSave : Operation::NewFolder);
             break;
         case 3:
         case 4:
@@ -817,7 +783,7 @@ void DsMenuProcess::FinishOperation()
 void DsMenuProcess::OpenCheats(u32 game, u32 slot)
 {
     PlaySound(DsMenuSound::Open);
-    _cheatsReady = false;
+    _cheatsAsked++;
     _cheatsShown = false;
     _cheatsChanged = false;
     _cheatLevel = 0;
@@ -841,7 +807,7 @@ void DsMenuProcess::OpenCheats(u32 game, u32 slot)
                 saveCheats->Clear(_cheatSlot);
             saveCheats->Apply(_cheatSlot, _cheats.get());
         }
-        _cheatsReady = true;
+        _cheatsRead = _cheatsRead + 1;
         return TaskResult<void>::Completed();
     });
 }
@@ -967,13 +933,15 @@ void DsMenuProcess::CloseCheats()
             _cheatCounts[_cheatSlot] = SaveCheats().Count(_cheatSlot, _cheats.get());
         else
             _countedGame = GameLibrary::NO_ENTRY;
+        strcpy(_writtenCheatsPath, _oldPath);
+        _writtenCheatsSlot = _cheatSlot;
         _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
         {
             const auto saveCheats = std::make_unique<SaveCheats>();
             // what can't be read isn't written over: the other saves have theirs in it
-            bool isLoaded = saveCheats->Load(_oldPath);
-            saveCheats->Store(_cheatSlot, _cheats.get());
-            _cheatsFailed = !isLoaded || !saveCheats->Save(_oldPath);
+            bool isLoaded = saveCheats->Load(_writtenCheatsPath);
+            saveCheats->Store(_writtenCheatsSlot, _cheats.get());
+            _cheatsFailed = !isLoaded || !saveCheats->Save(_writtenCheatsPath);
             _cheats.reset();
             return TaskResult<void>::Completed();
         });
@@ -986,60 +954,52 @@ void DsMenuProcess::CloseCheats()
 void DsMenuProcess::OpenQuestion(Question question)
 {
     _question = question;
-    // on No, the first one
-    OpenPage(Page::Question);
-}
-
-void DsMenuProcess::DrawQuestion()
-{
-    char name[256];
-    const char* lines[3];
-    const char* title;
-    if (_question == Question::Restart)
+    if (question == Question::Restart)
     {
-        title = GetDsText(DsText::DsMenu);
-        lines[0] = GetDsText(DsText::Restart1);
-        lines[1] = GetDsText(DsText::Restart2);
-        lines[2] = GetDsText(DsText::Restart3);
+        OpenPopup(GetDsText(DsText::Restart1), GetDsText(DsText::Restart2), nullptr);
     }
-    else if (_question == Question::PowerOff)
+    else if (question == Question::PowerOff)
     {
-        title = GetDsText(DsText::DsMenu);
-        lines[0] = GetDsText(DsText::PowerOff1);
-        lines[1] = GetDsText(DsText::PowerOff2);
-        lines[2] = GetDsText(DsText::PowerOff3);
+        OpenPopup(GetDsText(DsText::PowerOff1), GetDsText(DsText::PowerOff2), GetDsText(DsText::PowerOff3));
     }
     else
     {
         bool isFolder = _library->GetEntry(_target).isFolder;
-        title = GetDsText(DsText::Delete);
-        StringUtil::Copy(name, _library->GetName(_target), sizeof(name));
-        lines[0] = name;
-        lines[1] = GetDsText(isFolder ? DsText::DeleteFolder1 : DsText::DeleteGame1);
-        lines[2] = GetDsText(isFolder ? DsText::DeleteFolder2 :
-            IsSaveDeleted(_target) ? DsText::DeleteGame2 : DsText::DeleteGameOnly);
-    }
-    DrawTitle(title, GetDsText(DsText::BackHint), GetDsText(DsText::SelectHint));
-    DsMenuArt::Frame(_canvas, 20, 44, 216, 62, 0xF8F8F8, 0xE8E8E8);
-    char text[256];
-    for (int i = 0; i < 3; i++)
-    {
-        StringUtil::Copy(text, lines[i], sizeof(text));
-        Canvas::FitText(text, sizeof(text), 206);
-        _canvas.TextCentered(128, 56 + i * 15, text, DsMenuArt::INK);
-    }
-    for (int i = 0; i < 2; i++)
-    {
-        DsMenuArt::Frame(_canvas, 40 + i * 96, 122, 80, 30);
-        _canvas.TextCentered(80 + i * 96, 134, GetDsText(i ? DsText::Yes : DsText::No), DsMenuArt::INK);
+        OpenPopup(_library->GetName(_target), GetDsText(isFolder ? DsText::DeleteFolder1 : DsText::DeleteGame1),
+            GetDsText(isFolder ? DsText::DeleteFolder2 : IsSaveDeleted(_target) ? DsText::DeleteGame2 : DsText::DeleteGameOnly));
     }
 }
 
-void DsMenuProcess::AnswerQuestion()
+void DsMenuProcess::HandlePopupKeys()
 {
-    if (_item == 0)
+    if (_touching)
+        return;
+    if (_inputRepeater.Triggered(InputKey::A))
+        AnswerQuestion(true);
+    else if (_inputRepeater.Triggered(InputKey::B))
+        AnswerQuestion(false);
+}
+
+void DsMenuProcess::HandlePopupTap(const Point& point)
+{
+    if (point.y < FOOTER_Y)
+        return;
+    if (point.x >= 31 && point.x < 111)
+        AnswerQuestion(false);
+    else if (point.x >= 144 && point.x < 224)
+        AnswerQuestion(true);
+}
+
+void DsMenuProcess::AnswerQuestion(bool isYes)
+{
+    _popupOpen = false;
+    // the card may have been read again meanwhile, without the game
+    if (!isYes || (_question == Question::Delete && _target == GameLibrary::NO_ENTRY))
     {
-        GoBack();
+        PlaySound(DsMenuSound::Cancel);
+        // an app that couldn't start leaves an empty page
+        if (_page == Page::Working || _page == Page::Starting)
+            BackToHome();
         return;
     }
     PlaySound(DsMenuSound::Open);
@@ -1054,10 +1014,7 @@ void DsMenuProcess::AnswerQuestion()
         StartSystemMenu(SystemMenu::App::Menu);
         return;
     }
-    // nothing may still be on its way to the card
-    _ioTaskQueue.WaitForQueued();
-    _gameDataService.SavePendingAsync(&_ioTaskQueue);
-    _ioTaskQueue.WaitForQueued();
+    FinishSaving();
     OpenPage(Page::Working);
     power_turnOff();
 }

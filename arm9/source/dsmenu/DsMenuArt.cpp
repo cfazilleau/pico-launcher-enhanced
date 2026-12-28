@@ -123,6 +123,27 @@ void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char
         barButton(canvas, 144, text2, textColor);
 }
 
+void DsMenuArt::Panel(Canvas& canvas, int x, int y, int width, int height)
+{
+    for (int line = 0; line < height; line++)
+    {
+        // the corners are cut off, those of the edge and of what is in it a bit more
+        int row = std::min(line, height - 1 - line);
+        int left = std::max(5 - row, 0);
+        canvas.Fill(x + left, y + line, width - left * 2, 1, 0x000000);
+        if (row < 2)
+            continue;
+        left = std::max(8 - row, 2);
+        canvas.Fill(x + left, y + line, width - left * 2, 1, 0xF86800);
+        if (row < 4)
+            continue;
+        left = std::max(11 - row, 4);
+        canvas.Fill(x + left, y + line, width - left * 2, 1, 0x000000);
+        if (row & 1)
+            canvas.Fill(x + left + 1, y + line, width - left * 2 - 2, 1, 0x484848);
+    }
+}
+
 void DsMenuArt::StatusBar(Canvas& canvas, const DsMenuColors& colors)
 {
     static const u8 dividers[] = { 143, 175, 207, 223, 239 };

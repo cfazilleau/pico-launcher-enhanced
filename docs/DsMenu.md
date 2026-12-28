@@ -13,14 +13,17 @@ The top screen has the status bar, the clock and the calendar. The touch screen 
 |---|---|
 | Up / Down | Move the selector |
 | A | Start the game on the save it was last played with, or open the folder |
-| Right | Slide to the saves of the game |
+| Right | Slide to the saves of the game, or open the folder |
+| Left | Out of the folder |
 | B | Out of the folder, or back to the top |
 | X | Cheats of the save the game was last played with |
 | Y | File menu |
 | L / R | Previous or next initial |
 | START | Settings |
 
-On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, and drag to the left on a game for its saves.
+On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, drag to the left on a game for its saves or on a folder to open it, and drag to the right to leave the folder.
+
+With folders on, the list shows one folder at a time, below the last game and the two tiles. The launcher starts in the folder that was open last.
 
 The list is kept in `/_pico/dsmenu.idx`, so it is there right away when the launcher starts. The card is read again each time, and the list follows when something changed. The file can be deleted at any time.
 
@@ -35,6 +38,8 @@ With dumps of PictoChat and DS Download Play from your own DSi or 3DS, saved as 
 
 ## Saves
 Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Left or B goes back.
+
+To name a save, press Y on it and choose Rename save. The name is only shown in the launcher: the file keeps its own, which the loader needs. An empty name brings back the first one.
 
 Meanwhile the top screen shows the icon, title and file name of the game below the clock, with its favorite and completed marks. It does so in the cheats and the file menu too.
 
@@ -59,6 +64,7 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 |---|---|---|
 | PictoChat / Download | `apps` | `top` (default), `bottom`, `hidden` |
 | Folders | `folders` | `false` for one list (default), `true` to browse folders |
+| The open folder | `folder` | Its full path, or empty. Not in the menu |
 | Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
 | Sort by | `sort` | `name` (default), `recent` |
 | Sounds | `sounds` | `true` (default), `false` |

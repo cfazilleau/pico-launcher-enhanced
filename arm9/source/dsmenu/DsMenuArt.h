@@ -34,6 +34,8 @@ namespace DsMenuArt
     /// @param text2 The one on the right, "" for none.
     void BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2,
         u32 textColor = 0x484018);
+    /// @brief The dark panel of a popup, with an orange edge. Its height is odd.
+    void Panel(Canvas& canvas, int x, int y, int width, int height);
     /// @brief The background of the status bar, 16 high.
     void StatusBar(Canvas& canvas, const DsMenuColors& colors);
     /// @brief The wide tile at the bottom of the top screen, 256x48.

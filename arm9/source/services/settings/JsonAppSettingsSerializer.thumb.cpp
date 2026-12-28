@@ -8,7 +8,7 @@
 
 #pragma GCC optimize("Os")
 
-#define JSON_RESERVED_SIZE  3072
+#define JSON_RESERVED_SIZE  4096
 
 #define KEY_LANGUAGE                 "language"
 #define KEY_ROM_BROWSER_LAYOUT       "romBrowserLayout"
@@ -23,6 +23,7 @@
 #define KEY_DS_MENU                  "dsMenu"
 #define KEY_DS_MENU_APPS             "apps"
 #define KEY_DS_MENU_FOLDERS          "folders"
+#define KEY_DS_MENU_FOLDER           "folder"
 #define KEY_DS_MENU_HIDDEN_FILES     "hiddenFiles"
 #define KEY_DS_MENU_SORT             "sort"
 #define KEY_DS_MENU_SOUNDS           "sounds"
@@ -246,6 +247,7 @@ static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsM
     auto jsonDsMenu = json[KEY_DS_MENU].to<JsonObject>();
     jsonDsMenu[KEY_DS_MENU_APPS] = sDsMenuApps[(u32)dsMenu.appsPosition];
     jsonDsMenu[KEY_DS_MENU_FOLDERS] = dsMenu.showFolders;
+    jsonDsMenu[KEY_DS_MENU_FOLDER] = dsMenu.folder.GetString();
     jsonDsMenu[KEY_DS_MENU_HIDDEN_FILES] = dsMenu.showHiddenFiles;
     jsonDsMenu[KEY_DS_MENU_SORT] = sDsMenuSorts[(u32)dsMenu.sort];
     jsonDsMenu[KEY_DS_MENU_SOUNDS] = dsMenu.sounds;
@@ -255,6 +257,7 @@ static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
 {
     dsMenu.appsPosition = parseName(json[KEY_DS_MENU_APPS].as<const char*>(), sDsMenuApps, dsMenu.appsPosition);
     dsMenu.showFolders = json[KEY_DS_MENU_FOLDERS] | dsMenu.showFolders;
+    dsMenu.folder = json[KEY_DS_MENU_FOLDER] | dsMenu.folder.GetString();
     dsMenu.showHiddenFiles = json[KEY_DS_MENU_HIDDEN_FILES] | dsMenu.showHiddenFiles;
     dsMenu.sort = parseName(json[KEY_DS_MENU_SORT].as<const char*>(), sDsMenuSorts, dsMenu.sort);
     dsMenu.sounds = json[KEY_DS_MENU_SOUNDS] | dsMenu.sounds;

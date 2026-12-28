@@ -1,4 +1,5 @@
 #pragma once
+#include "core/String.h"
 
 enum class DsMenuAppsPosition : u8 { Top, Bottom, Hidden, Count };
 enum class DsMenuSort : u8 { Name, Recent, Count };
@@ -11,6 +12,8 @@ public:
     DsMenuAppsPosition appsPosition = DsMenuAppsPosition::Top;
     /// @brief Folders to open, in place of one list with every game.
     bool showFolders = false;
+    /// @brief The one that was open last, "" for the root of the card.
+    String<char, 256> folder = "";
     bool showHiddenFiles = false;
     DsMenuSort sort = DsMenuSort::Name;
     bool sounds = true;

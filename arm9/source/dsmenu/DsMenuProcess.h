@@ -25,7 +25,7 @@
 /// @brief The home screen that looks like the menu of the DS.
 ///
 ///        The touch screen is one 512x256 bitmap that wraps around. The page with the
-///        games is on its left, the saves of a game 240 pixels to the right of that, and
+///        games is on its left half, the saves of a game on the other, and
 ///        scrolling moves the whole bitmap over a background with the lines and dots.
 ///        Only the rows that come into view are drawn. The other pages, like the
 ///        settings, are drawn whole in the same bitmap.
@@ -41,10 +41,10 @@ public:
     void Exit() override;
 
 private:
-    enum class Page { Home, Settings, File, Move, Keyboard, Cheats, Question, Working, Starting };
-    enum class RowType { Buttons, LastGame, Parent, Apps, Folder, Game, Message };
+    enum class Page { Home, Settings, File, Move, Keyboard, Cheats, Working, Starting };
+    enum class RowType { Buttons, LastGame, Apps, Folder, Game, Message };
     enum class Question { Restart, PowerOff, Delete };
-    enum class Operation { None, Rename, Move, Delete, NewFolder };
+    enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave };
 
     struct Rect
     {
@@ -72,7 +72,7 @@ private:
     /// @brief Rows this far apart use the same lines of the bitmap.
     static constexpr int MAX_DRAWN_ROWS = 5;
     static constexpr int ROW_HEIGHT = 48;
-    static constexpr int SAVES_X = 240;
+    static constexpr int SAVES_X = 256;
     static constexpr int LIST_ROWS = 6;
     static constexpr u32 INPUT_LENGTH = 256;
     static constexpr int MAX_KEYS = 64;
@@ -97,8 +97,8 @@ private:
     GameLauncher _launcher;
 
     Canvas _canvas;
-    /// @brief What is over the page, as sprites: the message at the bottom and the
-    ///        corner of the selector.
+    /// @brief What is over the page, as sprites: the message at the bottom, the corner of
+    ///        the selector, and the popup with its buttons.
     Canvas _overlay;
     OamManager _oam;
     DsMenuTopScreen _topScreen;
@@ -124,6 +124,8 @@ private:
     std::unique_ptr<u16[]> _items;
     u32 _itemCount = 0;
     u32 _folder = GameLibrary::NO_ENTRY;
+    /// @brief The frames until the settings are saved, 0 for never.
+    int _settingsSaveFrames = 0;
     u32 _lastGame = GameLibrary::NO_ENTRY;
     int _row = 1;
     int _column = 0;
@@ -151,6 +153,8 @@ private:
     // ---- the other pages ----
     /// @brief What the file pages are about.
     u32 _target = GameLibrary::NO_ENTRY;
+    /// @brief The save the file menu was opened on, -1 for none.
+    int _targetSlot = -1;
     int _item = 0;
     int _itemScroll = 0;
     bool _pageChanged = true;
@@ -183,7 +187,9 @@ private:
     int _folderCount = 0;
 
     std::unique_ptr<GameCheats> _cheats;
-    volatile bool _cheatsReady = false;
+    volatile u32 _cheatsRead = 0;
+    /// @brief How many times cheats were asked for. They are read when _cheatsRead is there too.
+    u32 _cheatsAsked = 0;
     bool _cheatsChanged = false;
     /// @brief Whether _cheats is for this thread: the io thread is done with it.
     bool _cheatsShown = false;
@@ -206,6 +212,9 @@ private:
 
     // ---- the cheats of each save ----
     u32 _cheatSlot = 0;
+    /// @brief The save the cheats are being written for. Other cheats can be open already.
+    char _writtenCheatsPath[256];
+    u32 _writtenCheatsSlot = 0;
     char _cheatSaveName[GameSaveInfo::kMaxNameBytes + 24];
     bool _cheatsAreNew = false;
     volatile bool _cheatsFailed = false;
@@ -233,6 +242,11 @@ private:
     int _messageFrames = 0;
     bool _messageDrawn = false;
     bool _overlayChanged = true;
+    bool _popupOpen = false;
+    bool _popupChanged = false;
+    /// @brief How far the popup and the bar with its buttons are below their places.
+    int _popupOffset = 1000;
+    int _barOffset = 1000;
     volatile bool _exit = false;
 
     bool _touching = false;
@@ -253,8 +267,9 @@ private:
     void UpdateTouch();
     void UpdateFade(int topAmount);
     void DrawOverlay();
-    /// @brief Shows a 256x32 part of the overlay: 0 for the buttons, 1 for the message.
-    void AddMessageSprites(int y);
+    void OpenPopup(const char* line1, const char* line2, const char* line3);
+    void UpdatePopup();
+    void AddOverlaySprites(int y, int firstTile, bool isTall);
     void UploadOverlay();
     void DrawSelector(const Rect& rect, bool scrolls);
     void Say(const char* text);
@@ -263,6 +278,7 @@ private:
     void StartPage();
     void PlaySound(DsMenuSound sound);
     void SaveSettings();
+    void FinishSaving();
     static void MoveTo(int& value, int target);
 
     // DsMenuHome.cpp
@@ -305,6 +321,7 @@ private:
     void StartSystemMenu(SystemMenu::App app);
     void UpdateSystemMenu();
     void OpenFolder(u32 folder);
+    void LeaveFolder();
     void ChangeBrightness();
 
     // DsMenuPages.cpp
@@ -322,7 +339,7 @@ private:
     void DrawSettings();
     void ChangeSetting(int direction);
     void CloseSettings();
-    void OpenFileMenu(u32 entry);
+    void OpenFileMenu(u32 entry, int saveSlot);
     void DrawFileMenu();
     void ActivateFileMenu();
     bool IsProtected(u32 entry) const;
@@ -360,8 +377,9 @@ private:
     void CloseCheats();
     void DisableCheats(const CheatEntry* category);
     void OpenQuestion(Question question);
-    void DrawQuestion();
-    void AnswerQuestion();
+    void HandlePopupKeys();
+    void HandlePopupTap(const Point& point);
+    void AnswerQuestion(bool isYes);
     void DrawStarting();
     void StartRename(Operation operation, u32 folder, const char* name);
     void StartOperation(Operation operation);
