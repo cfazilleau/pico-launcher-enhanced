@@ -22,7 +22,8 @@ public:
     /// @brief Starts the check, which reads the card. Update says how it went.
     /// @param saveSlots The saves the game has, bit N for save N.
     /// @param isGame Whether it is one of the player's games, to note in the game data.
-    void Start(const char* path, u32 saveSlot, u16 saveSlots, bool isGame);
+    /// @param clearCheats Whether to forget the cheats of a deleted save that had this slot.
+    void Start(const char* path, u32 saveSlot, u16 saveSlots, bool isGame, bool clearCheats);
     bool IsStarting() const { return _state != State::Idle; }
 
     /// @brief Goes on with the launch.
@@ -52,6 +53,7 @@ private:
     u32 _saveSlot = 0;
     u16 _saveSlots = 0;
     bool _isGame = false;
+    bool _clearCheats = false;
     FastFileRef _fileRef;
     volatile bool _taskDone = false;
     bool _refused = false;

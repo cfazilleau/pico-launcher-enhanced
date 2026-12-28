@@ -160,7 +160,7 @@ void TileCache::Read(GameTile& tile)
 
 void TileCache::SetTitle(GameTile& tile, const nds_banner_t& banner)
 {
-    const char16_t* title = banner.title[_french ? NDS_BANNER_TITLE_LANGUAGE_FRENCH : NDS_BANNER_TITLE_LANGUAGE_ENGLISH];
+    const char16_t* title = banner.title[NDS_BANNER_TITLE_LANGUAGE_ENGLISH];
     for (int i = 0; title[0] == 0 && i <= NDS_BANNER_TITLE_LANGUAGE_SPANISH; i++)
         title = banner.title[(NDS_BANNER_TITLE_LANGUAGE_ENGLISH + i) % (NDS_BANNER_TITLE_LANGUAGE_SPANISH + 1)];
     if (title[0] == 0)

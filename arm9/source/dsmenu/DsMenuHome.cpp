@@ -5,6 +5,7 @@
 #include "core/StringUtil.h"
 #include "core/mini-printf.h"
 #include "backlightIpc.h"
+#include "romBrowser/FileType/Nds/NdsFileType.h"
 #include "DsMenuProcess.h"
 
 /// Dumps of the player's own, which the tiles start when they are there.
@@ -214,11 +215,14 @@ void DsMenuProcess::UpdatePreview()
     if (_savesOpen && (!tile || _viewX < 100 * 256))
         return;
     _previewShown = _savesOpen;
-    _topScreen.ShowPreview(tile, _savesOpen ? _library->GetName(_savesGame) : "");
+    const char* name = _savesOpen ? _library->GetName(_savesGame) : "";
+    const GameDataEntry* data = _savesOpen ? _gameDataService.GetEntry(name) : nullptr;
+    _topScreen.ShowPreview(tile, name, data && data->favorite, data && data->completed);
 }
 
 void DsMenuProcess::UpdateHome()
 {
+    UpdateCheatCounts();
     MoveTo(_viewX, _savesOpen ? SAVES_X * 256 : 0);
     MoveTo(_viewY, (_savesOpen ? _savesTop + _savesScroll : _scroll) * 256);
     if (_viewX == 0 && !_savesOpen && _savesGame != GameLibrary::NO_ENTRY)
@@ -423,7 +427,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
                 DsMenuArt::FolderIcon(_canvas, TILE_X + 8, TILE_Y + 7, false);
                 u32 games = _library->CountGamesIn(entry);
                 char text[32];
-                mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(IsDsMenuOne(games) ? DsText::Game : DsText::Games));
+                mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(games == 1 ? DsText::Game : DsText::Games));
                 DrawTileText(TILE_X, TILE_Y, _library->GetName(entry), text, nullptr, _library->GetEntry(entry).isHidden);
                 break;
             }
@@ -474,11 +478,15 @@ bool DsMenuProcess::DrawSaveRow(int row)
     else if (row - 1 < _saveCount)
     {
         u32 slot = _saveSlots[row - 1];
+        char cheats[32] = "";
+        u32 cheatCount = _countedGame == _savesGame && !_countRunning ? _cheatCounts[slot] : 0;
+        if (cheatCount != 0)
+            mini_snprintf(cheats, sizeof(cheats), GetDsText(cheatCount == 1 ? DsText::CheatsOn1 : DsText::CheatsOn), cheatCount);
         DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
         if (slot == (u32)_newSaveSlot)
         {
             DsMenuArt::SaveCard(_canvas, TILE_X + 8, TILE_Y + 7, "+");
-            DrawTileText(TILE_X, TILE_Y, GetDsText(DsText::NewSave), GetDsText(DsText::NewSaveInfo), nullptr, false);
+            DrawTileText(TILE_X, TILE_Y, GetDsText(DsText::NewSave), GetDsText(DsText::NewSaveInfo), cheats, false);
         }
         else
         {
@@ -486,12 +494,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
             const GameSaveInfo* info = _gameDataService.GetSaveInfo(gameName, slot);
             bool isLastUsed = data && data->saveSlot == slot && data->lastPlayed.GetString()[0];
             char name[GameSaveInfo::kMaxNameBytes + 24];
-            if (info && info->name.GetString()[0])
-                StringUtil::Copy(name, info->name, sizeof(name));
-            else if (slot == 0)
-                StringUtil::Copy(name, GetDsText(DsText::MainSave), sizeof(name));
-            else
-                mini_snprintf(name, sizeof(name), "%s %u", GetDsText(DsText::Save), slot);
+            GetSaveName(_savesGame, slot, name, sizeof(name));
             // "YYYY-MM-DD HH:MM" as "DD/MM/YYYY HH:MM"
             const char* date = info ? info->lastPlayed.GetString() : "";
             if (!date[0] && isLastUsed)
@@ -499,10 +502,9 @@ bool DsMenuProcess::DrawSaveRow(int row)
             char dateText[32] = "";
             if (strlen(date) == 16)
             {
-                // the day first in French, the month first in English
-                memcpy(dateText, date + (IsDsMenuFrench() ? 8 : 5), 2);
+                memcpy(dateText, date + 8, 2);
                 dateText[2] = '/';
-                memcpy(dateText + 3, date + (IsDsMenuFrench() ? 5 : 8), 2);
+                memcpy(dateText + 3, date + 5, 2);
                 dateText[5] = '/';
                 memcpy(dateText + 6, date, 4);
                 strcpy(dateText + 10, date + 10);
@@ -515,7 +517,19 @@ bool DsMenuProcess::DrawSaveRow(int row)
             if (slot != 0)
                 mini_snprintf(number, sizeof(number), "%u", slot);
             DsMenuArt::SaveCard(_canvas, TILE_X + 8, TILE_Y + 7, number);
-            DrawTileText(TILE_X, TILE_Y, name, dateText, isLastUsed ? GetDsText(DsText::LastUsed) : nullptr, false);
+            if (cheats[0] && isLastUsed)
+            {
+                // both have to fit in the two lines, so the time makes room
+                char text[48];
+                dateText[10] = 0;
+                mini_snprintf(text, sizeof(text), "%s %s", GetDsText(DsText::LastUsed), dateText);
+                DrawTileText(TILE_X, TILE_Y, name, text, cheats, false);
+            }
+            else
+            {
+                DrawTileText(TILE_X, TILE_Y, name, dateText,
+                    cheats[0] ? cheats : isLastUsed ? GetDsText(DsText::LastUsed) : nullptr, false);
+            }
         }
     }
     _canvas.SetOrigin(0, 0);
@@ -582,7 +596,7 @@ void DsMenuProcess::HandleHomeKeys()
     else if (_inputRepeater.Triggered(InputKey::X))
     {
         if (entry != GameLibrary::NO_ENTRY && !_library->GetEntry(entry).isFolder)
-            OpenCheats(entry);
+            OpenCheats(entry, GetLastSlot(entry));
         return;
     }
     else if (_inputRepeater.Triggered(InputKey::Y))
@@ -616,7 +630,7 @@ void DsMenuProcess::HandleSavesKeys()
     else if (_inputRepeater.Triggered(InputKey::A))
         LaunchGame(_savesGame, _saveSlots[_savesRow]);
     else if (_inputRepeater.Triggered(InputKey::X))
-        OpenCheats(_savesGame);
+        OpenCheats(_savesGame, _saveSlots[_savesRow]);
     else if (_inputRepeater.Triggered(InputKey::Y))
         OpenFileMenu(_savesGame);
     if (_page == Page::Home && _savesOpen && _savesRow != oldRow)
@@ -751,12 +765,7 @@ void DsMenuProcess::ActivateRow()
         {
             if (entry == GameLibrary::NO_ENTRY)
                 break;
-            // on the save of last time
-            const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(entry));
-            u32 slot = data ? data->saveSlot : 0;
-            if (_libraryIsScanned && !(_library->GetEntry(entry).saveSlots & (1 << slot)))
-                slot = 0;
-            LaunchGame(entry, slot);
+            LaunchGame(entry, GetLastSlot(entry));
             break;
         }
         case RowType::Parent:
@@ -789,6 +798,81 @@ void DsMenuProcess::ChangeBrightness()
     backlight_setLevel(settings.backlightLevel);
     InvalidateHome();
     SaveSettings();
+}
+
+/// The save the game was last started on.
+u32 DsMenuProcess::GetLastSlot(u32 game) const
+{
+    const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(game));
+    u32 slot = data ? data->saveSlot : 0;
+    if (_libraryIsScanned && !(_library->GetEntry(game).saveSlots & (1 << slot)))
+        slot = 0;
+    return slot;
+}
+
+/// Whether a start on this save makes a new one, for which no cheats were picked yet.
+bool DsMenuProcess::IsNewSave(u32 game, u32 slot) const
+{
+    return slot != 0 && _libraryIsScanned && !(_library->GetEntry(game).saveSlots & (1 << slot)) &&
+        !(slot == _newCheatsSlot && strcmp(_library->GetPath(game), _newCheatsPath) == 0);
+}
+
+void DsMenuProcess::GetSaveName(u32 game, u32 slot, char* name, u32 size) const
+{
+    const GameSaveInfo* info = _gameDataService.GetSaveInfo(_library->GetName(game), slot);
+    if (slot != 0 && _libraryIsScanned && !(_library->GetEntry(game).saveSlots & (1 << slot)))
+        StringUtil::Copy(name, GetDsText(DsText::NewSave), size);
+    else if (info && info->name.GetString()[0])
+        StringUtil::Copy(name, info->name, size);
+    else if (slot == 0)
+        StringUtil::Copy(name, GetDsText(DsText::MainSave), size);
+    else
+        mini_snprintf(name, size, "%s %u", GetDsText(DsText::Save), slot);
+}
+
+/// Counts the cheats of the saves that are shown, which reads the cheat file.
+void DsMenuProcess::UpdateCheatCounts()
+{
+    if (_cheatsFailed)
+    {
+        _cheatsFailed = false;
+        Say(DsText::ErrorCard);
+    }
+    if (_countRunning)
+    {
+        if (!_countDone)
+            return;
+        _countRunning = false;
+        // for a choice that changed meanwhile it counts again
+        if (_countedGame == _savesGame)
+            _drawnRowCount[1] = 0;
+    }
+    if (!_savesOpen || _countedGame == _savesGame)
+        return;
+    _countedGame = _savesGame;
+    _countRunning = true;
+    _countDone = false;
+    strcpy(_countPath, _library->GetPath(_savesGame));
+    _countNewSlot = _newSaveSlot >= 0 && IsNewSave(_savesGame, _newSaveSlot) ? _newSaveSlot : -1;
+    _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
+    {
+        memset(_cheatCounts, 0, sizeof(_cheatCounts));
+        FastFileRef fileRef;
+        std::unique_ptr<GameCheats> cheats;
+        if (_fileTypes.GetFileType(_countPath) == &NdsFileType::sInstance && TileCache::FindFile(_countPath, fileRef))
+            cheats = _launcher.GetCheatRepository().GetCheatsForGame(fileRef);
+        if (cheats)
+        {
+            const auto saveCheats = std::make_unique<SaveCheats>();
+            saveCheats->Load(_countPath);
+            if (_countNewSlot >= 0)
+                saveCheats->Clear(_countNewSlot);
+            for (u32 slot = 0; slot < SaveCheats::SLOT_COUNT; slot++)
+                _cheatCounts[slot] = saveCheats->Count(slot, cheats.get());
+        }
+        _countDone = true;
+        return TaskResult<void>::Completed();
+    });
 }
 
 /// Shows the saves of a game, which slide in from the right.
@@ -895,7 +979,8 @@ void DsMenuProcess::LaunchGame(u32 game, int saveSlot)
     PlaySound(DsMenuSound::Select);
     _target = game;
     _launchIsApp = false;
-    _launcher.Start(_library->GetPath(game), saveSlot, _library->GetEntry(game).saveSlots, true);
+    _launcher.Start(_library->GetPath(game), saveSlot, _library->GetEntry(game).saveSlots, true,
+        IsNewSave(game, saveSlot));
     OpenPage(Page::Starting);
 }
 
@@ -911,6 +996,6 @@ void DsMenuProcess::OpenApp(bool pictoChat)
     mini_snprintf(path, sizeof(path), "%s%s", _root, pictoChat ? PICTOCHAT_PATH : DOWNLOAD_PLAY_PATH);
     _target = GameLibrary::NO_ENTRY;
     _launchIsApp = true;
-    _launcher.Start(path, 0, 0, false);
+    _launcher.Start(path, 0, 0, false, false);
     OpenPage(Page::Starting);
 }

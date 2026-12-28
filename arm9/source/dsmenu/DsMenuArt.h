@@ -20,7 +20,7 @@ namespace DsMenuArt
 
     /// @param consoleColor The favorite color from the console's settings, 0 to 15.
     /// @param choice 0 for the console's color, 1 red, 2 green, 3 pink.
-    DsMenuColors GetColors(u32 consoleColor, u32 choice);
+    DsMenuColors GetColors(u32 consoleColor);
 
     void Frame(Canvas& canvas, int x, int y, int width, int height, u32 top = 0xF4F5F9, u32 bottom = 0xA9B1C4);
     /// @brief The wide tile, with its icon cell on the left. 190x45.

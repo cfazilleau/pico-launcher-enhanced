@@ -119,7 +119,7 @@ void DsMenuTopScreen::InitVram()
 }
 
 /// Slides the wide tile of a game in from below. With nullptr it slides out.
-void DsMenuTopScreen::ShowPreview(const GameTile* tile, const char* fileName)
+void DsMenuTopScreen::ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted)
 {
     _previewShown = tile != nullptr;
     if (!tile)
@@ -145,7 +145,19 @@ void DsMenuTopScreen::ShowPreview(const GameTile* tile, const char* fileName)
         strcat(text, tile->lines[1]);
         maker = tile->lines[2];
     }
-    Canvas::FitText(text, sizeof(text), 182);
+    // the same marks as on the game's tile, right of the title
+    int marksX = 243;
+    if (isFavorite)
+    {
+        marksX -= 11;
+        DsMenuArt::Heart(_preview, marksX, 6);
+    }
+    if (isCompleted)
+    {
+        marksX -= 11;
+        DsMenuArt::Check(_preview, marksX, 6, 0x0A8A3A);
+    }
+    Canvas::FitText(text, sizeof(text), marksX - 61);
     _preview.Text(61, 7, text, DsMenuArt::INK);
     StringUtil::Copy(text, maker, sizeof(text));
     Canvas::FitText(text, sizeof(text), 182);
@@ -182,6 +194,8 @@ void DsMenuTopScreen::UpdatePreview()
         oam[i].attr2 = i * 64 * 32 / 128;
     }
 }
+
+static const char* const sDayNames[7] = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
 
 void DsMenuTopScreen::SetColors(const DsMenuColors& colors)
 {
@@ -318,10 +332,7 @@ void DsMenuTopScreen::DrawFrame()
 void DsMenuTopScreen::DrawDate()
 {
     char text[8];
-    if (IsDsMenuFrench())
-        mini_snprintf(text, sizeof(text), "%02d/%02d", _day, _month);
-    else
-        mini_snprintf(text, sizeof(text), "%02d/%02d", _month, _day);
+    mini_snprintf(text, sizeof(text), "%02d/%02d", _day, _month);
     _canvas.TextCentered(191, 4, text, 0xFFFFFF);
 }
 
@@ -406,7 +417,7 @@ void DsMenuTopScreen::DrawCalendar()
     {
         int x = CALENDAR_X + i * 16;
         _canvas.Fill(x, CALENDAR_Y, 16, 16, i == 0 ? 0xD30A0A : i == 6 ? 0x0A41C3 : 0x59616E);
-        _canvas.TextCentered(x + 9, CALENDAR_Y + 5, GetDsDayName(i), 0xFFFFFF);
+        _canvas.TextCentered(x + 9, CALENDAR_Y + 5, sDayNames[i], 0xFFFFFF);
         _canvas.Fill(x, CALENDAR_Y + 16, 16, weeks * 16, i == 0 ? 0xFBD0EE : i == 6 ? 0xA9C6FB : 0xFFFFFF);
     }
     for (int i = 0; i <= 7; i++)

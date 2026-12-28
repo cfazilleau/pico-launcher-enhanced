@@ -26,13 +26,14 @@ namespace FileOperations
     bool IsAllowedName(const char* name, bool isFolder, DsText& error);
 
     /// @brief Gives an item a new path, in the same folder or another one.
-    /// @param withPictures Takes the player's own cover, icon and banner along, which
-    ///        go by the file name.
+    /// @param withPictures Takes the player's own cover, icon and banner and the choice of
+    ///        cheats along, which go by the file name.
     /// @return \c DsText::Done, or what went wrong. Then all is as it was.
     DsText Rename(const Item& item, const char* newPath, bool withPictures);
 
     /// @brief Deletes a game with its saves, or a folder with nothing in it.
-    DsText Delete(const Item& item);
+    /// @param withCheats Forgets which cheats were on for its saves.
+    DsText Delete(const Item& item, bool withCheats);
 
     DsText CreateFolder(const char* path);
 }

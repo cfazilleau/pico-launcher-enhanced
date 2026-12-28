@@ -44,7 +44,6 @@ public:
     const GameTile* Get(const GameLibrary& library, u32 index);
     /// @brief Reads everything again, for another language or after files changed.
     void Clear();
-    void SetFrench(bool french) { _french = french; }
 
     /// @brief Reads the cover of a game, for the top screen. Only on the io thread.
     /// @param cover 128x96, the rows from the bottom up.
@@ -65,7 +64,6 @@ private:
     const IFileTypeProvider* _fileTypes;
     std::unique_ptr<GameTile[]> _tiles;
     u32 _useCounter = 0;
-    bool _french = false;
 
     // made and used on the io thread
     std::unique_ptr<BannerRepository> _banners;

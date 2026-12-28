@@ -150,7 +150,6 @@ private:
     const MaterialColorScheme* _materialColorScheme;
     SharedPtr<Label2DView> _titleLabel;
     SharedPtr<IconButton2DView> _aboutButton;
-    SharedPtr<IconButton2DView> _dsMenuButton;
     SharedPtr<MenuItemView> _items[ITEM_COUNT];
     /// @brief Whether New save and Language are in the sheet: when they aren't, their items
     ///        are made but never added, so they are neither drawn nor reached.

@@ -26,7 +26,7 @@ public:
 
     /// @brief Shows the wide tile of a game below the clock, or takes it away again
     ///        with \c nullptr.
-    void ShowPreview(const GameTile* tile, const char* fileName);
+    void ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted);
 
     void Update();
     void VBlank();

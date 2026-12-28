@@ -5,9 +5,7 @@
 #include "bgm/AudioStreamPlayer.h"
 #include "bgm/IBgmService.h"
 #include "bgm/BgmService.h"
-#include "App.h"
 #include "PicoLoaderProcess.h"
-#include "settings/SettingsProcess.h"
 #include "dsmenu/DsMenuProcess.h"
 #include "ProcessFactory.h"
 
@@ -37,12 +35,5 @@ static auto diConfig = [] { return di::make_injector<injected_and_bound>(
 
 #define REGISTER_PROCESS(name)  template <> std::unique_ptr<IProcess> ProcessFactory::Construct<name>() { return diConfig().create<std::unique_ptr<name>>(); }
 
-REGISTER_PROCESS(App);
 REGISTER_PROCESS(PicoLoaderProcess);
-REGISTER_PROCESS(SettingsProcess);
 REGISTER_PROCESS(DsMenuProcess);
-
-bool ProcessFactory::IsDsMenuEnabled()
-{
-    return diConfig().create<IAppSettingsService&>().GetAppSettings().dsMenu.isEnabled;
-}

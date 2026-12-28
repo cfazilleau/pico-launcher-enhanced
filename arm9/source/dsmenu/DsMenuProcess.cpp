@@ -55,21 +55,13 @@ DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataS
     _pathToSelect[0] = 0;
     _message[0] = 0;
     _coverPath[0] = 0;
+    _newCheatsPath[0] = 0;
     _input[0] = 0;
 }
 
 void DsMenuProcess::Exit()
 {
     _exit = true;
-}
-
-void DsMenuProcess::Leave(ExitTo exitTo)
-{
-    _exitTo = exitTo;
-    if (exitTo == ExitTo::Loader)
-        gProcessManager.Goto<PicoLoaderProcess>();
-    else
-        gProcessManager.Goto<App>();
 }
 
 void DsMenuProcess::Run()
@@ -190,14 +182,10 @@ void DsMenuProcess::InitPaper()
     }
 }
 
-/// Takes over the language and color from the settings.
+/// Takes over the color of the console.
 void DsMenuProcess::ApplyLook()
 {
-    bool french = _settings.language == DsMenuLanguage::French ||
-        (_settings.language == DsMenuLanguage::Console && PersonalData->language == 2);
-    SetDsMenuFrench(french);
-    _tileCache.SetFrench(french);
-    _colors = DsMenuArt::GetColors(PersonalData->theme, (u32)_settings.color);
+    _colors = DsMenuArt::GetColors(PersonalData->theme);
     _topScreen.SetColors(_colors);
     _overlay.ResetColors();
     _overlay.SetOrigin(0, 0);
@@ -284,6 +272,7 @@ void DsMenuProcess::UpdateLibrary()
         // the index may still be written from the old one
         _ioTaskQueue.WaitForQueued();
         _library = std::move(_newLibrary);
+        _countedGame = GameLibrary::NO_ENTRY;
         _libraryIsScanned = !fromIndex;
         if (!isSame)
         {
@@ -400,7 +389,7 @@ void DsMenuProcess::Update()
         }
         else if (_launcher.IsReady() && !_exit && !_pageOpening && _pageFade == 0)
         {
-            Leave(ExitTo::Loader);
+            gProcessManager.Goto<PicoLoaderProcess>();
         }
     }
 

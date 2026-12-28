@@ -8,24 +8,12 @@ static const u32 sConsoleColors[16] =
     0x00A238, 0x20B070, 0x20A0E0, 0x0A5FD0, 0x000092, 0x8A00D3, 0xC800D8, 0xE80088
 };
 
-DsMenuColors DsMenuArt::GetColors(u32 consoleColor, u32 choice)
+DsMenuColors DsMenuArt::GetColors(u32 consoleColor)
 {
-    switch (choice)
-    {
-        case 1:
-            return { 0xC0141C, 0xF2707A };
-        case 2:
-            return { 0x0A8A3A, 0x5FD07F };
-        case 3:
-            return { 0xD23C9C, 0xF79AD4 };
-        default:
-        {
-            u32 color = sConsoleColors[consoleColor & 15];
-            if (color == 0x0A5FD0)
-                return { color, 0x46AEF0 };
-            return { color, Canvas::Mix(color, 0xFFFFFF, 45, 100) };
-        }
-    }
+    u32 color = sConsoleColors[consoleColor & 15];
+    if (color == 0x0A5FD0)
+        return { color, 0x46AEF0 };
+    return { color, Canvas::Mix(color, 0xFFFFFF, 45, 100) };
 }
 
 void DsMenuArt::Frame(Canvas& canvas, int x, int y, int width, int height, u32 top, u32 bottom)

@@ -8,7 +8,7 @@
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
-#define SETTING_COUNT   10
+#define SETTING_COUNT   7
 #define FILE_MENU_COUNT 6
 #define FOOTER_Y        172
 
@@ -16,11 +16,9 @@
 /// one more letter for the extension.
 #define MAX_MOVED_PATH  (255 - 7)
 
-/// For French the letters are where they are on a French keyboard.
-static const char* const sKeys[3][4] =
+static const char* const sKeys[2][4] =
 {
     { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-_." },
-    { "1234567890", "azertyuiop", "qsdfghjklm", "wxcvbn'-_." },
     { "éèêëàâäáãå", "îïíôöóõœøæ", "ùûüúçñÿß&+", "()[]{}!,;=" }
 };
 
@@ -431,11 +429,9 @@ void DsMenuProcess::DrawSettings()
     static const DsText names[SETTING_COUNT] =
     {
         DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::TopButtons,
-        DsText::TopScreen, DsText::Sounds, DsText::Color, DsText::Language, DsText::Style
+        DsText::TopScreen, DsText::Sounds
     };
     static const DsText positions[] = { DsText::Top, DsText::Bottom, DsText::Hidden };
-    static const DsText colors[] = { DsText::Console, DsText::Red, DsText::Green, DsText::Pink };
-    static const DsText languages[] = { DsText::Console, DsText::French, DsText::English };
     const DsText values[SETTING_COUNT] =
     {
         positions[(u32)_settings.appsPosition],
@@ -444,10 +440,7 @@ void DsMenuProcess::DrawSettings()
         _settings.sort == DsMenuSort::Recent ? DsText::Recent : DsText::Name,
         _settings.fixedButtons ? DsText::Fixed : DsText::Scroll,
         _settings.showCover ? DsText::Cover : DsText::Clock,
-        _settings.sounds ? DsText::On : DsText::Off,
-        colors[(u32)_settings.color],
-        languages[(u32)_settings.language],
-        _settings.isEnabled ? DsText::DsMenu : DsText::Classic
+        _settings.sounds ? DsText::On : DsText::Off
     };
     DrawTitle(GetDsText(DsText::Settings), GetDsText(DsText::BackHint), GetDsText(DsText::ChangeHint));
     for (int i = 0; i < SETTING_COUNT; i++)
@@ -492,24 +485,6 @@ void DsMenuProcess::ChangeSetting(int direction)
         case 6:
             _settings.sounds = !_settings.sounds;
             break;
-        case 7:
-        {
-            const int count = (int)DsMenuColor::Count;
-            _settings.color = (DsMenuColor)(((int)_settings.color + count + direction) % count);
-            ApplyLook();
-            break;
-        }
-        case 8:
-        {
-            const int count = (int)DsMenuLanguage::Count;
-            _settings.language = (DsMenuLanguage)(((int)_settings.language + count + direction) % count);
-            ApplyLook();
-            _languageChanged = true;
-            break;
-        }
-        case 9:
-            _settings.isEnabled = !_settings.isEnabled;
-            break;
     }
     _settingsChanged = true;
     _pageChanged = true;
@@ -520,21 +495,9 @@ void DsMenuProcess::CloseSettings()
 {
     if (_settingsChanged)
         SaveSettings();
-    if (!_settings.isEnabled)
-    {
-        OpenPage(Page::Working);
-        Leave(ExitTo::Classic);
-        return;
-    }
     if (_settingsChanged)
     {
         _settingsChanged = false;
-        if (_languageChanged)
-        {
-            // the games have a title in each language
-            _languageChanged = false;
-            _tileCache.Clear();
-        }
         _savesOpen = false;
         _savesGame = GameLibrary::NO_ENTRY;
         _folder = GameLibrary::NO_ENTRY;
@@ -596,9 +559,9 @@ void DsMenuProcess::DrawFileMenu()
         _canvas.Text(24, 45, text, DsMenuArt::INK_DIM);
         int count = isGame ? __builtin_popcount(entry.saveSlots) : _library->CountGamesIn(_target);
         if (isGame)
-            mini_snprintf(text, sizeof(text), IsDsMenuOne(count) ? "%d %s" : "%d %ss", count, GetDsText(DsText::Save));
+            mini_snprintf(text, sizeof(text), count == 1 ? "%d %s" : "%d %ss", count, GetDsText(DsText::Save));
         else
-            mini_snprintf(text, sizeof(text), "%d %s", count, GetDsText(IsDsMenuOne(count) ? DsText::Game : DsText::Games));
+            mini_snprintf(text, sizeof(text), "%d %s", count, GetDsText(count == 1 ? DsText::Game : DsText::Games));
         _canvas.TextRight(232, 45, text, DsMenuArt::INK_DIM);
 
         data = isGame ? _gameDataService.GetEntry(_library->GetName(_target)) : nullptr;
@@ -695,6 +658,9 @@ void DsMenuProcess::ActivateFileMenu()
                 _gameDataService.ToggleCompleted(_library->GetName(_target), gameCode, _library->GetPath(_target));
             _gameDataService.SaveAsync(&_ioTaskQueue);
             _pageChanged = true;
+            // the preview on the top screen has the marks too, so draw it again
+            if (_savesOpen)
+                _previewShown = false;
             break;
         }
         case 5:
@@ -827,7 +793,7 @@ void DsMenuProcess::DrawKeyboard()
         GetDsText(DsText::BackHint), GetDsText(DsText::OkHint));
     DrawInput();
 
-    const char* const* keys = sKeys[_accents ? 2 : IsDsMenuFrench() ? 1 : 0];
+    const char* const* keys = sKeys[_accents ? 1 : 0];
     for (int row = 0; row < 4; row++)
     {
         for (int column = 0; column < 10; column++)
@@ -909,7 +875,7 @@ void DsMenuProcess::TypeKey()
     if (_keyRow < 4)
     {
         char letter[8];
-        getLetter(sKeys[_accents ? 2 : IsDsMenuFrench() ? 1 : 0][_keyRow], _item, letter);
+        getLetter(sKeys[_accents ? 1 : 0][_keyRow], _item, letter);
         if (_shift)
             makeUpper(letter);
         Type(letter);
@@ -1080,7 +1046,7 @@ void DsMenuProcess::StartOperation(Operation operation)
         if (_operation == Operation::NewFolder)
             _operationResult = FileOperations::CreateFolder(_newPath);
         else if (_operation == Operation::Delete)
-            _operationResult = FileOperations::Delete(_operationItem);
+            _operationResult = FileOperations::Delete(_operationItem, !_operationItem.isFolder && !_sameNameElsewhere);
         else
             _operationResult = FileOperations::Rename(_operationItem, _newPath,
                 _operation == Operation::Rename && !_operationItem.isFolder && !_sameNameElsewhere);
@@ -1149,13 +1115,16 @@ void DsMenuProcess::FinishOperation()
 
 // ---------------- cheats ----------------
 
-void DsMenuProcess::OpenCheats(u32 game)
+void DsMenuProcess::OpenCheats(u32 game, u32 slot)
 {
     PlaySound(DsMenuSound::Select);
     _cheatsReady = false;
     _cheatsShown = false;
     _cheatsChanged = false;
     _cheatLevel = 0;
+    _cheatSlot = slot;
+    _cheatsAreNew = IsNewSave(game, slot);
+    GetSaveName(game, slot, _cheatSaveName, sizeof(_cheatSaveName));
     strcpy(_oldPath, _library->GetPath(game));
     _target = game;
     OpenPage(Page::Cheats);
@@ -1165,6 +1134,14 @@ void DsMenuProcess::OpenCheats(u32 game)
         FastFileRef fileRef;
         if (_fileTypes.GetFileType(_oldPath) == &NdsFileType::sInstance && TileCache::FindFile(_oldPath, fileRef))
             _cheats = _launcher.GetCheatRepository().GetCheatsForGame(fileRef);
+        if (_cheats)
+        {
+            const auto saveCheats = std::make_unique<SaveCheats>();
+            saveCheats->Load(_oldPath);
+            if (_cheatsAreNew)
+                saveCheats->Clear(_cheatSlot);
+            saveCheats->Apply(_cheatSlot, _cheats.get());
+        }
         _cheatsReady = true;
         return TaskResult<void>::Completed();
     });
@@ -1186,7 +1163,8 @@ void DsMenuProcess::DrawCheats()
     if (_cheatsShown && _cheats)
     {
         strcat(title, " - ");
-        StringUtil::Copy(title + strlen(title), _cheatCategories[_cheatLevel]->GetName(), sizeof(title) - strlen(title));
+        StringUtil::Copy(title + strlen(title),
+            _cheatLevel == 0 ? _cheatSaveName : _cheatCategories[_cheatLevel]->GetName(), sizeof(title) - strlen(title));
     }
     int count = GetCheatCount();
     DrawTitle(title, GetDsText(DsText::BackHint), count ? GetDsText(DsText::CheatsOffHint) : "");
@@ -1281,9 +1259,22 @@ void DsMenuProcess::CloseCheats()
     _cheatsShown = false;
     if (_cheatsChanged)
     {
+        if (_cheatsAreNew)
+        {
+            strcpy(_newCheatsPath, _oldPath);
+            _newCheatsSlot = _cheatSlot;
+        }
+        if (_countedGame == _target && !_countRunning)
+            _cheatCounts[_cheatSlot] = SaveCheats().Count(_cheatSlot, _cheats.get());
+        else
+            _countedGame = GameLibrary::NO_ENTRY;
         _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
         {
-            _launcher.GetCheatRepository().UpdateEnabledCheatsForGame(_cheats);
+            const auto saveCheats = std::make_unique<SaveCheats>();
+            // what can't be read isn't written over: the other saves have theirs in it
+            bool isLoaded = saveCheats->Load(_oldPath);
+            saveCheats->Store(_cheatSlot, _cheats.get());
+            _cheatsFailed = !isLoaded || !saveCheats->Save(_oldPath);
             _cheats.reset();
             return TaskResult<void>::Completed();
         });

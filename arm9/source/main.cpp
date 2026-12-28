@@ -23,10 +23,6 @@
 #include "rng/RandomGenerator.h"
 #include "rng/LinearCongruentialGenerator.h"
 #include "rng/ThreadSafeRandomGenerator.h"
-#include "NotoSansJP-Regular-10_nft2.h"
-#include "NotoSansJP-Medium-7_5_nft2.h"
-#include "NotoSansJP-Medium-10_nft2.h"
-#include "NotoSansJP-Medium-11_nft2.h"
 #include "gui/font/nitroFont2.h"
 #include "picoLoaderBootstrap.h"
 #include "rtcIpc.h"
@@ -232,15 +228,7 @@ int main(int argc, char* argv[])
     // todo: make sure _pico folder exists
     // maybe warn if important files are missing as well?
 
-    nft2_unpack((nft2_header_t*)NotoSansJP_Regular_10_nft2);
-    nft2_unpack((nft2_header_t*)NotoSansJP_Medium_10_nft2);
-    nft2_unpack((nft2_header_t*)NotoSansJP_Medium_11_nft2);
-    nft2_unpack((nft2_header_t*)NotoSansJP_Medium_7_5_nft2);
-
-    if (ProcessFactory::IsDsMenuEnabled())
-        gProcessManager.Goto<DsMenuProcess>();
-    else
-        gProcessManager.Goto<App>();
+    gProcessManager.Goto<DsMenuProcess>();
     gProcessManager.MainLoop();
     return 0;
 }

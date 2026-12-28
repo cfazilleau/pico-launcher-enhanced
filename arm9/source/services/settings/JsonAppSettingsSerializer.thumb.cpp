@@ -21,7 +21,6 @@
 #define KEY_LAUNCH_TRACKING          "launchTracking"
 #define KEY_EXIT_COMBO               "exitCombo"
 #define KEY_DS_MENU                  "dsMenu"
-#define KEY_DS_MENU_ENABLED          "enabled"
 #define KEY_DS_MENU_APPS             "apps"
 #define KEY_DS_MENU_FOLDERS          "folders"
 #define KEY_DS_MENU_HIDDEN_FILES     "hiddenFiles"
@@ -29,8 +28,6 @@
 #define KEY_DS_MENU_FIXED_BUTTONS    "fixedButtons"
 #define KEY_DS_MENU_COVER            "cover"
 #define KEY_DS_MENU_SOUNDS           "sounds"
-#define KEY_DS_MENU_COLOR            "color"
-#define KEY_DS_MENU_LANGUAGE         "language"
 #define KEY_FILE_ASSOCIATIONS        "fileAssociations"
 #define KEY_FILE_ASSOCIATIONS_APPLICATION_PATH  "appPath"
 
@@ -232,8 +229,6 @@ static void serializeFileAssociations(DynamicJsonDocument& json, const AppSettin
 
 static const char* const sDsMenuApps[] = { "top", "bottom", "hidden" };
 static const char* const sDsMenuSorts[] = { "name", "recent" };
-static const char* const sDsMenuColors[] = { "console", "red", "green", "pink" };
-static const char* const sDsMenuLanguages[] = { "console", "french", "english" };
 
 /// @brief The value whose name in the settings file is \p text, or \p fallback.
 template <typename T, u32 N>
@@ -251,7 +246,6 @@ static T parseName(const char* text, const char* const (&names)[N], T fallback)
 static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsMenu)
 {
     auto jsonDsMenu = json[KEY_DS_MENU].to<JsonObject>();
-    jsonDsMenu[KEY_DS_MENU_ENABLED] = dsMenu.isEnabled;
     jsonDsMenu[KEY_DS_MENU_APPS] = sDsMenuApps[(u32)dsMenu.appsPosition];
     jsonDsMenu[KEY_DS_MENU_FOLDERS] = dsMenu.showFolders;
     jsonDsMenu[KEY_DS_MENU_HIDDEN_FILES] = dsMenu.showHiddenFiles;
@@ -259,13 +253,10 @@ static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsM
     jsonDsMenu[KEY_DS_MENU_FIXED_BUTTONS] = dsMenu.fixedButtons;
     jsonDsMenu[KEY_DS_MENU_COVER] = dsMenu.showCover;
     jsonDsMenu[KEY_DS_MENU_SOUNDS] = dsMenu.sounds;
-    jsonDsMenu[KEY_DS_MENU_COLOR] = sDsMenuColors[(u32)dsMenu.color];
-    jsonDsMenu[KEY_DS_MENU_LANGUAGE] = sDsMenuLanguages[(u32)dsMenu.language];
 }
 
 static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
 {
-    dsMenu.isEnabled = json[KEY_DS_MENU_ENABLED] | dsMenu.isEnabled;
     dsMenu.appsPosition = parseName(json[KEY_DS_MENU_APPS].as<const char*>(), sDsMenuApps, dsMenu.appsPosition);
     dsMenu.showFolders = json[KEY_DS_MENU_FOLDERS] | dsMenu.showFolders;
     dsMenu.showHiddenFiles = json[KEY_DS_MENU_HIDDEN_FILES] | dsMenu.showHiddenFiles;
@@ -273,8 +264,6 @@ static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
     dsMenu.fixedButtons = json[KEY_DS_MENU_FIXED_BUTTONS] | dsMenu.fixedButtons;
     dsMenu.showCover = json[KEY_DS_MENU_COVER] | dsMenu.showCover;
     dsMenu.sounds = json[KEY_DS_MENU_SOUNDS] | dsMenu.sounds;
-    dsMenu.color = parseName(json[KEY_DS_MENU_COLOR].as<const char*>(), sDsMenuColors, dsMenu.color);
-    dsMenu.language = parseName(json[KEY_DS_MENU_LANGUAGE].as<const char*>(), sDsMenuLanguages, dsMenu.language);
 }
 
 static std::unique_ptr<u8[]> writeJson(const AppSettings* appSettings, u32& length)

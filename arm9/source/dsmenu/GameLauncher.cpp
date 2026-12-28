@@ -13,6 +13,7 @@
 #include "romBrowser/SaveFileName.h"
 #include "picoLoaderBootstrap.h"
 #include "rtcIpc.h"
+#include "SaveCheats.h"
 #include "TileCache.h"
 #include "GameLauncher.h"
 
@@ -32,12 +33,13 @@ const ICheatRepository& GameLauncher::GetCheatRepository()
     return *_cheatRepository;
 }
 
-void GameLauncher::Start(const char* path, u32 saveSlot, u16 saveSlots, bool isGame)
+void GameLauncher::Start(const char* path, u32 saveSlot, u16 saveSlots, bool isGame, bool clearCheats)
 {
     StringUtil::Copy(_path, path, sizeof(_path));
     _saveSlot = saveSlot;
     _saveSlots = saveSlots;
     _isGame = isGame;
+    _clearCheats = clearCheats;
     _refused = false;
     _taskDone = false;
     _state = State::Checking;
@@ -252,5 +254,17 @@ void GameLauncher::Prepare()
     if (fileType->UsesLoaderSave())
         strcpy(loadParams->savePath, _savePath);
     auto cheats = GetCheatRepository().GetCheatsForGame(_fileRef);
+    if (cheats)
+    {
+        const auto saveCheats = std::make_unique<SaveCheats>();
+        bool isLoaded = saveCheats->Load(_path);
+        if (_clearCheats)
+        {
+            saveCheats->Clear(_saveSlot);
+            if (isLoaded)
+                saveCheats->Save(_path);
+        }
+        saveCheats->Apply(_saveSlot, cheats.get());
+    }
     pload_setCheatData(PicoLoaderCheatDataFactory().CreateCheatData(cheats));
 }

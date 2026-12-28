@@ -64,7 +64,6 @@ public:
     CompletedFilter GetCompletedFilter() const { return _completedFilter; }
 
     void ShowAbout() { _romBrowserController->ShowAbout(); }
-    void GotoDsMenu() { _romBrowserController->GotoDsMenu(); }
 
     /// @brief Applies the filters when they changed, which rebuilds the browser's list and
     ///        closes the menu too. Applying them while it is open could move the highlight

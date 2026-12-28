@@ -186,6 +186,7 @@ DsText FileOperations::Rename(const Item& item, const char* newPath, bool withPi
         addPicture(*job, oldName, newName, "/_pico/covers/user/", ".bmp");
         addPicture(*job, oldName, newName, "/_pico/icons/user/", ".bmp");
         addPicture(*job, oldName, newName, "/_pico/banners/user/", ".bnr");
+        addPicture(*job, oldName, newName, "/_pico/cheats/", ".bin");
     }
 
     // all the new names have to be free before anything changes
@@ -235,7 +236,7 @@ DsText FileOperations::Rename(const Item& item, const char* newPath, bool withPi
     return DsText::Done;
 }
 
-DsText FileOperations::Delete(const Item& item)
+DsText FileOperations::Delete(const Item& item, bool withCheats)
 {
     auto job = std::make_unique<Job>();
     DsText error = listFiles(*job, item, item.path);
@@ -252,6 +253,10 @@ DsText FileOperations::Delete(const Item& item)
             return DsText::ErrorPartly;
         return item.isFolder && result == FR_DENIED ? DsText::ErrorNotEmpty : DsText::ErrorCard;
     }
+    // the choice of cheats is of no use to anyone now, and leaving it does no harm
+    const char* name = item.path + getFolderLength(item.path);
+    if (withCheats && joinPath(job->oldPaths[0], "/_pico/cheats/", 14, name, strlen(name), ".bin"))
+        f_unlink(job->oldPaths[0]);
     return DsText::Done;
 }
 

@@ -18,6 +18,7 @@
 #include "FileOperations.h"
 #include "GameLauncher.h"
 #include "GameLibrary.h"
+#include "SaveCheats.h"
 #include "TileCache.h"
 
 /// @brief The home screen that looks like the menu of the DS.
@@ -43,7 +44,6 @@ private:
     enum class RowType { Buttons, LastGame, Parent, Apps, Folder, Game, Message };
     enum class Question { PowerOff, Delete };
     enum class Operation { None, Rename, Move, Delete, NewFolder };
-    enum class ExitTo { Nothing, Loader, Classic };
 
     struct Rect
     {
@@ -148,7 +148,6 @@ private:
     Question _question = Question::PowerOff;
     bool _settingsChanged = false;
     bool _hiddenFilesChanged = false;
-    bool _languageChanged = false;
     bool _appIsPictoChat = false;
     bool _launchIsApp = false;
     std::unique_ptr<u16[]> _folders;
@@ -176,6 +175,22 @@ private:
     ///        With the same name in two folders they stay as they are.
     bool _sameNameElsewhere = false;
 
+    // ---- the cheats of each save ----
+    u32 _cheatSlot = 0;
+    char _cheatSaveName[GameSaveInfo::kMaxNameBytes + 24];
+    bool _cheatsAreNew = false;
+    volatile bool _cheatsFailed = false;
+    /// @brief The new save that got cheats before its first start.
+    char _newCheatsPath[256];
+    u32 _newCheatsSlot = 0;
+    /// @brief The game whose saves _cheatCounts is for.
+    u32 _countedGame = GameLibrary::NO_ENTRY;
+    u32 _cheatCounts[SaveCheats::SLOT_COUNT];
+    char _countPath[256];
+    int _countNewSlot = -1;
+    bool _countRunning = false;
+    volatile bool _countDone = false;
+
     // ---- the cover on the top screen ----
     std::unique_ptr<u8[]> _coverPixels;
     u16 _coverPalette[256];
@@ -201,7 +216,6 @@ private:
     int _messageFrames = 0;
     bool _messageDrawn = false;
     bool _overlayChanged = true;
-    ExitTo _exitTo = ExitTo::Nothing;
     volatile bool _exit = false;
 
     bool _touching = false;
@@ -232,7 +246,6 @@ private:
     void OpenPage(Page page);
     void StartPage();
     void PlaySound(DsMenuSound sound);
-    void Leave(ExitTo exitTo);
     void SaveSettings();
     static void MoveTo(int& value, int target);
 
@@ -263,6 +276,10 @@ private:
     void HandleHomeTap(const Point& point);
     void HandleDrag();
     void ActivateRow();
+    u32 GetLastSlot(u32 game) const;
+    bool IsNewSave(u32 game, u32 slot) const;
+    void GetSaveName(u32 game, u32 slot, char* name, u32 size) const;
+    void UpdateCheatCounts();
     void OpenSaves(u32 game);
     void CloseSaves();
     void JumpToLetter(int direction);
@@ -306,7 +323,7 @@ private:
     void Type(const char* letter);
     void EraseLetter();
     void FinishKeyboard();
-    void OpenCheats(u32 game);
+    void OpenCheats(u32 game, u32 slot);
     int GetCheatCount() const;
     void DrawCheats();
     void TurnCheatsOff();
