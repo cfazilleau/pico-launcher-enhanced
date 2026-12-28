@@ -21,6 +21,7 @@
 #define KEY_LAUNCH_TRACKING          "launchTracking"
 #define KEY_EXIT_COMBO               "exitCombo"
 #define KEY_DS_MENU                  "dsMenu"
+#define KEY_DS_MENU_LAST_GAME        "lastGame"
 #define KEY_DS_MENU_APPS             "apps"
 #define KEY_DS_MENU_FOLDERS          "folders"
 #define KEY_DS_MENU_FOLDER           "folder"
@@ -245,6 +246,7 @@ static T parseName(const char* text, const char* const (&names)[N], T fallback)
 static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsMenu)
 {
     auto jsonDsMenu = json[KEY_DS_MENU].to<JsonObject>();
+    jsonDsMenu[KEY_DS_MENU_LAST_GAME] = dsMenu.showLastGame;
     jsonDsMenu[KEY_DS_MENU_APPS] = sDsMenuApps[(u32)dsMenu.appsPosition];
     jsonDsMenu[KEY_DS_MENU_FOLDERS] = dsMenu.showFolders;
     jsonDsMenu[KEY_DS_MENU_FOLDER] = dsMenu.folder.GetString();
@@ -255,6 +257,7 @@ static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsM
 
 static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
 {
+    dsMenu.showLastGame = json[KEY_DS_MENU_LAST_GAME] | dsMenu.showLastGame;
     dsMenu.appsPosition = parseName(json[KEY_DS_MENU_APPS].as<const char*>(), sDsMenuApps, dsMenu.appsPosition);
     dsMenu.showFolders = json[KEY_DS_MENU_FOLDERS] | dsMenu.showFolders;
     dsMenu.folder = json[KEY_DS_MENU_FOLDER] | dsMenu.folder.GetString();

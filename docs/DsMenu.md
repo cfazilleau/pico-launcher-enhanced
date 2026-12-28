@@ -5,7 +5,7 @@ The launcher starts with a home screen that looks and moves like the menu of a D
 The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom, and at the top once it has scrolled:
 
 - The three buttons: brightness (DS Lite only), the DS button in the middle, and the settings. They scroll away with the page.
-- The game you started last, in the place of the DS card. A starts it again.
+- The game you started last, in the place of the DS card. A starts it again. It can be hidden.
 - PictoChat and DS Download Play. They can go to the end of the list or be hidden.
 - Every game on the card, in one list or by folder. Accents don't matter for the order.
 
@@ -62,6 +62,7 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 
 | Setting | Key | Values |
 |---|---|---|
+| Last game | `lastGame` | `true` (default), `false` to leave out its tile |
 | PictoChat / Download | `apps` | `top` (default), `bottom`, `hidden` |
 | Folders | `folders` | `false` for one list (default), `true` to browse folders |
 | The open folder | `folder` | Its full path, or empty. Not in the menu |

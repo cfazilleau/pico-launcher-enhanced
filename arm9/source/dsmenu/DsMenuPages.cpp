@@ -8,7 +8,7 @@
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
-#define SETTING_COUNT   5
+#define SETTING_COUNT   6
 #define FILE_MENU_COUNT 6
 #define FOOTER_Y        168
 
@@ -323,11 +323,12 @@ void DsMenuProcess::DrawSettings()
 {
     static const DsText names[SETTING_COUNT] =
     {
-        DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds
+        DsText::LastGame, DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds
     };
     static const DsText positions[] = { DsText::Top, DsText::Bottom, DsText::Hidden };
     const DsText values[SETTING_COUNT] =
     {
+        _settings.showLastGame ? DsText::Shown : DsText::Hidden,
         positions[(u32)_settings.appsPosition],
         _settings.showFolders ? DsText::Browse : DsText::OneList,
         _settings.showHiddenFiles ? DsText::Shown : DsText::Hidden,
@@ -353,22 +354,25 @@ void DsMenuProcess::ChangeSetting(int direction)
     switch (_item)
     {
         case 0:
+            _settings.showLastGame = !_settings.showLastGame;
+            break;
+        case 1:
         {
             const int count = (int)DsMenuAppsPosition::Count;
             _settings.appsPosition = (DsMenuAppsPosition)(((int)_settings.appsPosition + count + direction) % count);
             break;
         }
-        case 1:
+        case 2:
             _settings.showFolders = !_settings.showFolders;
             break;
-        case 2:
+        case 3:
             _settings.showHiddenFiles = !_settings.showHiddenFiles;
             _hiddenFilesChanged = !_hiddenFilesChanged;
             break;
-        case 3:
+        case 4:
             _settings.sort = _settings.sort == DsMenuSort::Name ? DsMenuSort::Recent : DsMenuSort::Name;
             break;
-        case 4:
+        case 5:
             _settings.sounds = !_settings.sounds;
             break;
     }
@@ -386,7 +390,8 @@ void DsMenuProcess::CloseSettings()
         _settingsChanged = false;
         _savesOpen = false;
         _savesGame = GameLibrary::NO_ENTRY;
-        _folder = GameLibrary::NO_ENTRY;
+        if (!_settings.showFolders)
+            _folder = GameLibrary::NO_ENTRY;
         _row = 1;
         _scroll = 0;
         BuildItems();

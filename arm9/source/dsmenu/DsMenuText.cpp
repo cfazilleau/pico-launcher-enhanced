@@ -8,6 +8,7 @@ static const char* const sTexts[] =
     "Settings",
     "Choose what this menu shows and",
     "how it is sorted.",
+    "Last game",
     "PictoChat / Download",
     "Top",
     "Bottom",

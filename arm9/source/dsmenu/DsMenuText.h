@@ -3,7 +3,7 @@
 /// @brief The words of the DS menu, in the order of DsMenuText.cpp.
 enum class DsText
 {
-    PictoChat, DownloadPlay, Settings, SettingsInfo1, SettingsInfo2, AppsPosition, Top, Bottom, Hidden, Folders, OneList, Browse,
+    PictoChat, DownloadPlay, Settings, SettingsInfo1, SettingsInfo2, LastGame, AppsPosition, Top, Bottom, Hidden, Folders, OneList, Browse,
     HiddenFiles, Shown, SortBy, Name, Recent, Sounds,
     Off, On, BackHint, ChangeHint, SelectHint, EraseHint, InputHint, Rename, RenameSave, Move, Delete, NewFolder, File,
     Favorite, NotFavorite, Completed, NotCompleted, Cheats, CheatsOffHint, MoveTo, MoveHereHint, SdCard,

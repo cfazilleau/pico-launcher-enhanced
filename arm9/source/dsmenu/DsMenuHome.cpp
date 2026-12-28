@@ -117,7 +117,7 @@ void DsMenuProcess::SelectPath(const char* path)
 
 int DsMenuProcess::GetFirstItemRow() const
 {
-    return _settings.appsPosition == DsMenuAppsPosition::Top ? 3 : 2;
+    return 1 + (_settings.showLastGame ? 1 : 0) + (_settings.appsPosition == DsMenuAppsPosition::Top ? 1 : 0);
 }
 
 int DsMenuProcess::GetRowCount() const
@@ -133,7 +133,7 @@ DsMenuProcess::RowType DsMenuProcess::GetRow(int row, u32& entry) const
     entry = GameLibrary::NO_ENTRY;
     if (row == 0)
         return RowType::Buttons;
-    if (row == 1)
+    if (row == 1 && _settings.showLastGame)
     {
         entry = _lastGame;
         return RowType::LastGame;
