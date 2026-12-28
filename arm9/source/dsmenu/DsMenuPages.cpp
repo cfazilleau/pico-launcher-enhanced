@@ -8,9 +8,9 @@
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
-#define SETTING_COUNT   7
+#define SETTING_COUNT   5
 #define FILE_MENU_COUNT 6
-#define FOOTER_Y        172
+#define FOOTER_Y        168
 
 /// The files of a folder that moves get longer paths than the games in it: "saves/" and
 /// one more letter for the extension.
@@ -128,13 +128,9 @@ void DsMenuProcess::DrawTitle(const char* title, const char* hint1, const char* 
     char text[256];
     StringUtil::Copy(text, title, sizeof(text));
     Canvas::FitText(text, sizeof(text), 240);
-    _canvas.Gradient(0, 0, 256, 20, _colors.light, _colors.dark);
-    _canvas.Fill(0, 20, 256, 1, DsMenuArt::LINE);
-    _canvas.TextCentered(128, 7, text, 0xFFFFFF);
-    _canvas.Fill(0, FOOTER_Y, 256, 1, 0x8D95A8);
-    _canvas.Fill(0, FOOTER_Y + 1, 256, 19, 0xDFE3EC);
-    _canvas.Text(8, 179, hint1, 0x3B4254);
-    _canvas.TextRight(248, 179, hint2, 0x3B4254);
+    DsMenuArt::TopBar(_canvas, _colors);
+    _canvas.TextCentered(128, 8, text, 0xFFFFFF);
+    DsMenuArt::BottomBar(_canvas, _colors, hint1, hint2);
 }
 
 /// Draws the box of an item in a list, false when it isn't in view.
@@ -143,8 +139,8 @@ bool DsMenuProcess::DrawListRow(int item, int& y)
     if (item < _itemScroll || item >= _itemScroll + LIST_ROWS)
         return false;
     y = 25 + (item - _itemScroll) * 24;
-    _canvas.Box(16, y, 224, 22, 0x8D95A8);
-    _canvas.Gradient(17, y + 1, 222, 20, 0xFDFDFE, 0xDCE0EA);
+    _canvas.Box(16, y, 224, 22, 0x888888);
+    _canvas.Gradient(17, y + 1, 222, 20, 0xF8F8F8, 0xD8D8D8);
     return true;
 }
 
@@ -153,8 +149,8 @@ void DsMenuProcess::DrawListBar(int count)
     if (count <= LIST_ROWS)
         return;
     int height = std::max(142 * LIST_ROWS / count, 4);
-    _canvas.Fill(246, 25, 4, 142, 0xD3D8E3);
-    _canvas.Fill(246, 25 + (142 - height) * _itemScroll / (count - LIST_ROWS), 4, height, 0x59627A);
+    _canvas.Fill(246, 25, 4, 142, 0xD8D8D8);
+    _canvas.Fill(246, 25 + (142 - height) * _itemScroll / (count - LIST_ROWS), 4, height, 0x606060);
 }
 
 /// Up and down in a list, from one end to the other.
@@ -327,7 +323,7 @@ void DsMenuProcess::HandlePageTap(const Point& point)
     int x = point.x, y = point.y;
     if (_page == Page::Starting || _page == Page::Working || (_page == Page::Cheats && !_cheatsShown))
         return;
-    if (y > FOOTER_Y)
+    if (y >= FOOTER_Y)
     {
         // the two hints are buttons
         if (x < 128)
@@ -428,8 +424,7 @@ void DsMenuProcess::DrawSettings()
 {
     static const DsText names[SETTING_COUNT] =
     {
-        DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::TopButtons,
-        DsText::TopScreen, DsText::Sounds
+        DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds
     };
     static const DsText positions[] = { DsText::Top, DsText::Bottom, DsText::Hidden };
     const DsText values[SETTING_COUNT] =
@@ -438,8 +433,6 @@ void DsMenuProcess::DrawSettings()
         _settings.showFolders ? DsText::Browse : DsText::OneList,
         _settings.showHiddenFiles ? DsText::Shown : DsText::Hidden,
         _settings.sort == DsMenuSort::Recent ? DsText::Recent : DsText::Name,
-        _settings.fixedButtons ? DsText::Fixed : DsText::Scroll,
-        _settings.showCover ? DsText::Cover : DsText::Clock,
         _settings.sounds ? DsText::On : DsText::Off
     };
     DrawTitle(GetDsText(DsText::Settings), GetDsText(DsText::BackHint), GetDsText(DsText::ChangeHint));
@@ -449,9 +442,9 @@ void DsMenuProcess::DrawSettings()
         if (!DrawListRow(i, y))
             continue;
         _canvas.Text(24, y + 8, GetDsText(names[i]), DsMenuArt::INK);
-        DsMenuArt::Arrow(_canvas, 149, y + 7, false, 0x8D95A8);
+        DsMenuArt::Arrow(_canvas, 149, y + 7, false, 0x888888);
         _canvas.TextCentered(192, y + 8, GetDsText(values[i]), _colors.dark);
-        DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x8D95A8);
+        DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
     }
     DrawListBar(SETTING_COUNT);
 }
@@ -477,12 +470,6 @@ void DsMenuProcess::ChangeSetting(int direction)
             _settings.sort = _settings.sort == DsMenuSort::Name ? DsMenuSort::Recent : DsMenuSort::Name;
             break;
         case 4:
-            _settings.fixedButtons = !_settings.fixedButtons;
-            break;
-        case 5:
-            _settings.showCover = !_settings.showCover;
-            break;
-        case 6:
             _settings.sounds = !_settings.sounds;
             break;
     }
@@ -533,7 +520,7 @@ void DsMenuProcess::DrawFileMenu()
 {
     DrawTitle(GetDsText(DsText::File), GetDsText(DsText::BackHint), GetDsText(DsText::SelectHint));
     _canvas.Fill(16, 25, 224, 48, 0xFFFFFF);
-    _canvas.Box(16, 25, 224, 48, 0x8D95A8);
+    _canvas.Box(16, 25, 224, 48, 0x888888);
 
     bool isGame = false;
     const GameDataEntry* data = nullptr;
@@ -589,10 +576,10 @@ void DsMenuProcess::DrawFileMenu()
     {
         int x = 16 + i / 3 * 114, y = 80 + i % 3 * 30;
         bool canUse = i == 2 || (_target != GameLibrary::NO_ENTRY && (isGame || i < 2 || i == 5));
-        _canvas.Box(x, y, 110, 22, 0x59627A);
-        _canvas.Gradient(x + 1, y + 1, 108, 20, 0xFDFDFE, 0xCDD3E0);
+        _canvas.Box(x, y, 110, 22, 0x606060);
+        _canvas.Gradient(x + 1, y + 1, 108, 20, 0xF8F8F8, 0xD0D0D0);
         _canvas.TextCentered(x + 55, y + 8, GetDsText(names[i]),
-            !canUse ? 0x9AA1AE : i == 5 ? 0xA81420 : DsMenuArt::INK);
+            !canUse ? 0xA0A0A0 : i == 5 ? 0xA81420 : DsMenuArt::INK);
     }
 }
 
@@ -659,8 +646,7 @@ void DsMenuProcess::ActivateFileMenu()
             _gameDataService.SaveAsync(&_ioTaskQueue);
             _pageChanged = true;
             // the preview on the top screen has the marks too, so draw it again
-            if (_savesOpen)
-                _previewShown = false;
+            _previewOutdated = true;
             break;
         }
         case 5:
@@ -799,8 +785,8 @@ void DsMenuProcess::DrawKeyboard()
         for (int column = 0; column < 10; column++)
         {
             int x = 16 + column * 112 / 5, y = 52 + row * 23;
-            _canvas.Box(x, y, 21, 21, 0x8D95A8);
-            _canvas.Gradient(x + 1, y + 1, 19, 19, 0xFDFDFE, 0xCDD3E0);
+            _canvas.Box(x, y, 21, 21, 0x888888);
+            _canvas.Gradient(x + 1, y + 1, 19, 19, 0xF8F8F8, 0xD0D0D0);
             char letter[8];
             getLetter(keys[row], column, letter);
             if (_shift)
@@ -812,8 +798,8 @@ void DsMenuProcess::DrawKeyboard()
     for (int i = 0; i < 4; i++)
     {
         const WideKey& key = sWideKeys[i];
-        _canvas.Box(key.x, 144, key.width, 24, 0x59627A);
-        _canvas.Gradient(key.x + 1, 145, key.width - 2, 22, 0xEEF0F5, 0xB9C0D0);
+        _canvas.Box(key.x, 144, key.width, 24, 0x606060);
+        _canvas.Gradient(key.x + 1, 145, key.width - 2, 22, 0xF0F0F0, 0xC0C0C0);
         if (names[i])
             _canvas.TextCentered(key.x + key.width / 2, 153, names[i], i == 0 && _shift ? _colors.dark : DsMenuArt::INK);
         else
@@ -1321,7 +1307,7 @@ void DsMenuProcess::DrawQuestion()
             IsSaveDeleted(_target) ? DsText::DeleteGame2 : DsText::DeleteGameOnly);
     }
     DrawTitle(title, GetDsText(DsText::BackHint), GetDsText(DsText::SelectHint));
-    DsMenuArt::Frame(_canvas, 20, 44, 216, 62, 0xFFFFFF, 0xE6E9F0);
+    DsMenuArt::Frame(_canvas, 20, 44, 216, 62, 0xF8F8F8, 0xE8E8E8);
     char text[256];
     for (int i = 0; i < 3; i++)
     {

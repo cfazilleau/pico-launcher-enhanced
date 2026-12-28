@@ -1,10 +1,10 @@
 # The DS menu
-The launcher starts with a home screen that looks and moves like the menu of a DS Lite. Everything in it is drawn by the launcher itself; nothing comes from the console's own software. It is in English only, and takes the place of the browser with [layouts and themes](/docs/Usage.md), whose code is still in the repository but not in the launcher.
+The launcher starts with a home screen that looks and moves like the menu of a DS Lite. It is in English only, and takes the place of the browser with [layouts and themes](/docs/Usage.md), whose code is still in the repository but not in the launcher.
 
 ## The home screen
 The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom, and at the top once it has scrolled:
 
-- The three buttons: brightness (DS Lite only), the DS button in the middle, and the settings. They scroll away with the page, or stay with **Top buttons: Fixed**.
+- The three buttons: brightness (DS Lite only), the DS button in the middle, and the settings. They scroll away with the page.
 - The game you started last, in the place of the DS card. A starts it again.
 - PictoChat and DS Download Play. They can go to the end of the list or be hidden.
 - Every game on the card, in one list or by folder. Accents don't matter for the order.
@@ -34,7 +34,9 @@ When that code can't be read or doesn't pass the check, and on a DSi or 3DS, the
 With dumps of PictoChat and DS Download Play from your own DSi or 3DS, saved as `/_pico/pictochat.nds` and `/_pico/dlplay.nds`, the tiles start those instead. They are not part of the launcher and can't be shared here.
 
 ## Saves
-Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Meanwhile the top screen shows the icon, title and file name of the game below the clock, with its favorite and completed marks. Left or B goes back.
+Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Left or B goes back.
+
+Meanwhile the top screen shows the icon, title and file name of the game below the clock, with its favorite and completed marks. It does so in the cheats and the file menu too.
 
 ## Cheats
 X on a save opens its cheats: every save has its own, and its tile says how many are on. They are kept in `/_pico/cheats/`, in one file per game, and `usrcheat.dat` is only read. A save without a choice of its own uses the cheats that are on in `usrcheat.dat`, and a new save starts with none.
@@ -59,11 +61,11 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Folders | `folders` | `false` for one list (default), `true` to browse folders |
 | Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
 | Sort by | `sort` | `name` (default), `recent` |
-| Top buttons | `fixedButtons` | `false` to scroll away (default), `true` |
-| Top screen | `cover` | `false` for the clock (default), `true` for the [cover](/docs/Customization.md) of the selected game |
 | Sounds | `sounds` | `false` (default), `true` |
 
 Themes, background music, statistics and the filters were part of the browser and aren't in the DS menu.
 
-## The font
-The letters are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.
+## The pictures and letters
+The icons, bars and letters are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself and its own font.
+
+The letters of that font are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.

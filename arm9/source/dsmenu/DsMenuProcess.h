@@ -85,8 +85,8 @@ private:
     GameLauncher _launcher;
 
     Canvas _canvas;
-    /// @brief What is over the page, as sprites: the fixed buttons, the message at the
-    ///        bottom and the corner of the selector.
+    /// @brief What is over the page, as sprites: the message at the bottom and the
+    ///        corner of the selector.
     Canvas _overlay;
     OamManager _oam;
     DsMenuTopScreen _topScreen;
@@ -119,7 +119,10 @@ private:
     /// @brief Whether the saves of _savesGame are shown, or still slide out.
     bool _savesOpen = false;
     u32 _savesGame = GameLibrary::NO_ENTRY;
-    bool _previewShown = false;
+    /// @brief The game on the top screen below the clock, NO_ENTRY for none.
+    u32 _previewGame = GameLibrary::NO_ENTRY;
+    bool _settingsPreviewShown = false;
+    bool _previewOutdated = false;
     int _savesTop = 0;
     int _savesRow = 0;
     int _savesScroll = 0;
@@ -132,7 +135,6 @@ private:
     int _selector[4];
     DrawnRow _drawnRows[2][MAX_DRAWN_ROWS + 1];
     int _drawnRowCount[2] = {};
-    int _fixedButtonsDrawn = -1;
 
     // ---- the other pages ----
     /// @brief What the file pages are about.
@@ -155,6 +157,7 @@ private:
     std::unique_ptr<SystemMenu> _systemMenu;
     SystemMenu::App _systemMenuApp = SystemMenu::App::Menu;
     bool _systemMenuUnpacking = false;
+    bool _fadeToWhite = false;
     volatile bool _systemMenuDone = false;
     volatile bool _systemMenuWorks = false;
     std::unique_ptr<u16[]> _folders;
@@ -198,18 +201,6 @@ private:
     bool _countRunning = false;
     volatile bool _countDone = false;
 
-    // ---- the cover on the top screen ----
-    std::unique_ptr<u8[]> _coverPixels;
-    u16 _coverPalette[256];
-    char _coverPath[256];
-    char _coverGameCode[5];
-    FastFileRef _coverFile;
-    int _coverFrames = 0;
-    int _coverRow = -1;
-    bool _coverRunning = false;
-    volatile bool _coverDone = false;
-    bool _coverFound = false;
-
     // ---- the frame ----
     u16 _fadeTables[2][192 + 16] alignas(32);
     int _fadeTableToShow = 0;
@@ -240,12 +231,11 @@ private:
     void ApplyLook();
     void StartScan(bool readIndex);
     void UpdateLibrary();
-    void UpdateCover();
     void UpdateTouch();
     void UpdateFade(int topAmount);
     void DrawOverlay();
     /// @brief Shows a 256x32 part of the overlay: 0 for the buttons, 1 for the message.
-    void AddOverlayRow(int row, int y);
+    void AddMessageSprites(int y);
     void UploadOverlay();
     void DrawSelector(const Rect& rect, bool scrolls);
     void Say(const char* text);
@@ -276,7 +266,7 @@ private:
     bool DrawSaveRow(int row);
     bool DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool showArrow);
     void DrawTileText(int x, int y, const char* line1, const char* line2, const char* line3, bool isDim);
-    void DrawButtons(Canvas& canvas, int y);
+    void DrawButtons(int y);
     Rect GetHomeSelection() const;
     void HandleHomeKeys();
     void HandleSavesKeys();

@@ -1,30 +1,52 @@
 #pragma once
 #include "Canvas.h"
 
-/// @brief The two colors the title bars, the selector and the clock take from the
-///        console's color, or from the one picked in the settings.
+/// @brief The colors that follow the favorite color in the console's settings.
 struct DsMenuColors
 {
     u32 dark;
     u32 light;
+    /// @brief Text on the blue bars.
+    u32 text;
+    /// @brief The box around today in the calendar, with an edge of two colors.
+    u32 today;
+    u32 todayEdge1;
+    u32 todayEdge2;
 };
 
-/// The pictures of the DS menu. All of it is drawn here with rectangles, none of it
-/// comes from the console's own software.
+/// The pictures of the DS menu. They are the ones of the console it runs on where
+/// SystemGraphics knows them, and otherwise drawn here with rectangles.
 namespace DsMenuArt
 {
-    constexpr u32 INK = 0x20242E;
-    constexpr u32 INK_DIM = 0x5A6275;
-    constexpr u32 INK_FAINT = 0x8A91A1;
-    constexpr u32 LINE = 0x2B3140;
+    constexpr u32 INK = 0x282828;
+    constexpr u32 INK_DIM = 0x606060;
+    constexpr u32 INK_FAINT = 0xA0A0A0;
+    constexpr u32 LINE = 0x303030;
 
     /// @param consoleColor The favorite color from the console's settings, 0 to 15.
-    /// @param choice 0 for the console's color, 1 red, 2 green, 3 pink.
     DsMenuColors GetColors(u32 consoleColor);
 
-    void Frame(Canvas& canvas, int x, int y, int width, int height, u32 top = 0xF4F5F9, u32 bottom = 0xA9B1C4);
+    void Frame(Canvas& canvas, int x, int y, int width, int height, u32 top = 0xF8F8F8, u32 bottom = 0xC0C0C0);
+    /// @brief The blue bar over a page, 24 high.
+    void TopBar(Canvas& canvas, const DsMenuColors& colors);
+    /// @brief The blue bar under a page, from line 168 on, with one or two buttons on it.
+    /// @param text1 "B Back": a letter of a button, a space and what it does.
+    /// @param text2 The one on the right, "" for none.
+    void BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2);
+    /// @brief The background of the status bar, 16 high.
+    void StatusBar(Canvas& canvas, const DsMenuColors& colors);
+    /// @brief The wide tile at the bottom of the top screen, 256x48.
+    void PreviewTile(Canvas& canvas, int y);
+    /// @brief The frame of a game's icon in it, with room for 32x32 at 8, 8.
+    void PreviewIconFrame(Canvas& canvas, int x, int y);
     /// @brief The wide tile, with its icon cell on the left. 190x45.
-    void WideTile(Canvas& canvas, int x, int y);
+    /// @param isDim In the pale colors the menu has for an empty slot.
+    void WideTile(Canvas& canvas, int x, int y, bool isDim = false);
+    /// @brief The two smaller tiles, 94x45.
+    void PictoChatTile(Canvas& canvas, int x, int y);
+    void DownloadPlayTile(Canvas& canvas, int x, int y, const char* text);
+    /// @brief The button in the middle, 24x24.
+    void DsButton(Canvas& canvas, int x, int y);
     void Brightness(Canvas& canvas, int x, int y, int level);
     void Gear(Canvas& canvas, int x, int y);
     void Console(Canvas& canvas, int x, int y, bool filled);
@@ -41,8 +63,8 @@ namespace DsMenuArt
     /// @brief Text of digits and a slash in the tall numbers over the calendar, 5x9 in
     ///        steps of 8.
     void TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 color);
-    /// @brief The GBA slot in the status bar, 11x11.
-    void GbaSlot(Canvas& canvas, int x, int y);
+    /// @brief The screen GBA games are on, in the status bar, 11x11.
+    void GbaScreen(Canvas& canvas, int x, int y, bool isLower);
     /// @brief The start mode in the status bar, 11x11: "A" for automatic or "M" for manual.
     void StartMode(Canvas& canvas, int x, int y, bool isAuto);
     void Battery(Canvas& canvas, int x, int y, bool isLow);

@@ -3,25 +3,11 @@
 #include "core/StringUtil.h"
 #include "fat/ff.h"
 #include "romBrowser/FileInfo.h"
-#include "romBrowser/FileType/BmpFileCover.h"
 #include "romBrowser/FileType/Nds/NdsFileType.h"
 #include "romBrowser/FileType/Nds/NdsInternalFileInfo.h"
 #include "TileCache.h"
 
 extern FATFS gFatFs;
-
-/// The game code alone, which is all the covers are looked up with.
-class GameCodeInfo : public InternalFileInfo
-{
-public:
-    explicit GameCodeInfo(const char* gameCode)
-        : _gameCode(gameCode) { }
-
-    const char* GetGameCode() const override { return _gameCode[0] ? _gameCode : nullptr; }
-
-private:
-    const char* _gameCode;
-};
 
 TileCache::TileCache(TaskQueueBase* ioTaskQueue, const IFileTypeProvider* fileTypes)
     : _ioTaskQueue(ioTaskQueue), _fileTypes(fileTypes)
@@ -206,24 +192,4 @@ void TileCache::SetTitle(GameTile& tile, const nds_banner_t& banner)
             length += 3;
         }
     }
-}
-
-bool TileCache::ReadCover(const char* path, const FastFileRef& fileRef, const char* gameCode, u8* cover, u16* palette)
-{
-    if (!_covers)
-    {
-        _covers = std::make_unique<CoverRepository>();
-        _covers->Initialize();
-    }
-    const char* fileName = strrchr(path, '/') + 1;
-    const FileInfo fileInfo(fileName, _fileTypes->GetFileType(fileName), fileRef, 0);
-    const GameCodeInfo codeInfo(gameCode);
-    std::unique_ptr<FileCover> fileCover(_covers->GetCoverForFile(fileInfo, &codeInfo));
-    if (!fileCover || !fileCover->IsActualCover())
-        return false;
-    // only a bitmap from the card is an actual cover
-    const BmpFileCover* bitmap = static_cast<const BmpFileCover*>(fileCover.get());
-    memcpy(cover, bitmap->GetPixels(), 128 * 96);
-    memcpy(palette, bitmap->GetPalette(), 256 * sizeof(u16));
-    return true;
 }

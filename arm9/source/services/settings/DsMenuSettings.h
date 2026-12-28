@@ -13,9 +13,5 @@ public:
     bool showFolders = false;
     bool showHiddenFiles = false;
     DsMenuSort sort = DsMenuSort::Name;
-    /// @brief The three buttons stay at the top in place of scrolling away.
-    bool fixedButtons = false;
-    /// @brief The cover of the selected game in place of the clock.
-    bool showCover = false;
     bool sounds = false;
 };

@@ -4,7 +4,6 @@
 #include "fat/FastFileRef.h"
 #include "romBrowser/BannerRepository.h"
 #include "romBrowser/IconRepository.h"
-#include "romBrowser/CoverRepository.h"
 #include "romBrowser/FileType/IFileTypeProvider.h"
 #include "romBrowser/FileType/Nds/ndsBanner.h"
 #include "GameLibrary.h"
@@ -45,12 +44,6 @@ public:
     /// @brief Reads everything again, for another language or after files changed.
     void Clear();
 
-    /// @brief Reads the cover of a game, for the top screen. Only on the io thread.
-    /// @param cover 128x96, the rows from the bottom up.
-    /// @param palette 256 colors.
-    /// @return \c false when the game has no cover.
-    bool ReadCover(const char* path, const FastFileRef& fileRef, const char* gameCode, u8* cover, u16* palette);
-
     /// @brief Finds the start of a file by its path. Only on the io thread.
     static bool FindFile(const char* path, FastFileRef& fileRef);
 
@@ -68,7 +61,6 @@ private:
     // made and used on the io thread
     std::unique_ptr<BannerRepository> _banners;
     std::unique_ptr<IconRepository> _icons;
-    std::unique_ptr<CoverRepository> _covers;
 
     void Read(GameTile& tile);
     void SetTitle(GameTile& tile, const nds_banner_t& banner);

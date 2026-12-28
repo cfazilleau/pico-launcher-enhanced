@@ -17,27 +17,24 @@ public:
     /// @brief Draws everything again, for another color or language.
     void Invalidate() { _drawn = false; }
 
-    /// @brief Shows a cover in place of the clock, or the clock again.
-    /// @param cover 128x96 pixels in rows from the bottom up, with 106 of the 128 used.
-    ///        Has to stay there until the next vblank.
-    /// @param title A title under the cover, UTF-8.
-    void ShowCover(const u8* cover, const u16* palette, const char* title);
-    void HideCover();
-
-    /// @brief Shows the wide tile of a game below the clock, or takes it away again
-    ///        with \c nullptr.
+    /// @brief Shows the wide tile of a game below the clock, which moves up for it.
     void ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted);
+    /// @brief Shows the one of the settings, as in the settings of the DS.
+    void ShowSettingsPreview(const char* title, const char* line1, const char* line2);
+    void HidePreview() { _previewShown = false; }
 
     void Update();
     void VBlank();
 
 private:
     Canvas _canvas;
-    /// @brief The preview of a game, as sprites.
-    Canvas _preview;
+    /// @brief What stays in place when the clock moves up, as sprites: the status bar in
+    ///        the first 16 lines and the preview of a game in the other 48.
+    Canvas _sprites;
     OamManager _oam;
     bool _previewShown = false;
     bool _previewChanged = false;
+    bool _statusBarChanged = false;
     /// @brief How far it is below its place, in 1/256 pixels.
     int _previewOffset = 48 * 256;
     DsMenuColors _colors = {};
@@ -46,16 +43,12 @@ private:
     int _hour = -1, _minute = -1, _second = -1;
     int _day = -1, _month = -1, _year = -1;
     char _userName[41];
-    const u8* _coverToUpload = nullptr;
-    const u16* _coverPaletteToUpload = nullptr;
-    bool _coverShown = false;
-    char _coverTitle[64];
 
     void UpdatePreview();
-    void DrawFrame();
-    void DrawTime();
-    void DrawDate();
+    void DrawPreview(const char* title, int titleWidth, const char* line1, const char* line2);
+    void DrawBackground();
+    void DrawStatusBar();
     void DrawClock();
-    void DrawHand(int angle, int length, int thickness, u32 color);
+    void DrawHand(int minutes, int length, u32 color);
     void DrawCalendar();
 };

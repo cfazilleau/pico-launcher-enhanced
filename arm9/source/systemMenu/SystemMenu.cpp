@@ -34,6 +34,8 @@ bool SystemMenu::StartReading()
 
     DC_FlushRange(_dataBuffer.get(), (sizeof(system_menu_data_t) + 31) & ~31);
     _data = (system_menu_data_t*)memUncached(_dataBuffer.get());
+    _data->readStart = 0;
+    _data->readEnd = 0;
     _data->readDone = false;
     _data->shouldStart = false;
     ipc_sendFifoMessage(IPC_CHANNEL_SYSTEM_MENU, (u32)_data >> 5);
@@ -261,6 +263,7 @@ void SystemMenu::Start()
     _data->arm7Address = _arm7Address;
     _data->arm7Size = _arm7Size;
     _data->shouldStart = true;
+    ipc_sendFifoMessage(IPC_CHANNEL_SYSTEM_MENU, (u32)_data >> 5);
 
     DC_FlushAll();
     StartSystemMenu9(_arm9Address, _arm9Size);

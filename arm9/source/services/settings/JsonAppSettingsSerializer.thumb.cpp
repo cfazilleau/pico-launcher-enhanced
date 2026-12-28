@@ -25,8 +25,6 @@
 #define KEY_DS_MENU_FOLDERS          "folders"
 #define KEY_DS_MENU_HIDDEN_FILES     "hiddenFiles"
 #define KEY_DS_MENU_SORT             "sort"
-#define KEY_DS_MENU_FIXED_BUTTONS    "fixedButtons"
-#define KEY_DS_MENU_COVER            "cover"
 #define KEY_DS_MENU_SOUNDS           "sounds"
 #define KEY_FILE_ASSOCIATIONS        "fileAssociations"
 #define KEY_FILE_ASSOCIATIONS_APPLICATION_PATH  "appPath"
@@ -250,8 +248,6 @@ static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsM
     jsonDsMenu[KEY_DS_MENU_FOLDERS] = dsMenu.showFolders;
     jsonDsMenu[KEY_DS_MENU_HIDDEN_FILES] = dsMenu.showHiddenFiles;
     jsonDsMenu[KEY_DS_MENU_SORT] = sDsMenuSorts[(u32)dsMenu.sort];
-    jsonDsMenu[KEY_DS_MENU_FIXED_BUTTONS] = dsMenu.fixedButtons;
-    jsonDsMenu[KEY_DS_MENU_COVER] = dsMenu.showCover;
     jsonDsMenu[KEY_DS_MENU_SOUNDS] = dsMenu.sounds;
 }
 
@@ -261,8 +257,6 @@ static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
     dsMenu.showFolders = json[KEY_DS_MENU_FOLDERS] | dsMenu.showFolders;
     dsMenu.showHiddenFiles = json[KEY_DS_MENU_HIDDEN_FILES] | dsMenu.showHiddenFiles;
     dsMenu.sort = parseName(json[KEY_DS_MENU_SORT].as<const char*>(), sDsMenuSorts, dsMenu.sort);
-    dsMenu.fixedButtons = json[KEY_DS_MENU_FIXED_BUTTONS] | dsMenu.fixedButtons;
-    dsMenu.showCover = json[KEY_DS_MENU_COVER] | dsMenu.showCover;
     dsMenu.sounds = json[KEY_DS_MENU_SOUNDS] | dsMenu.sounds;
 }
 

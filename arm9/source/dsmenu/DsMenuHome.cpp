@@ -16,8 +16,6 @@
 #define TILE_X          33
 #define TILE_Y          1
 #define HALF_TILE_X     129
-#define HALF_TILE_WIDTH 94
-#define TILE_HEIGHT     45
 
 /// The list of games of the current folder, or of the whole card.
 void DsMenuProcess::BuildItems()
@@ -164,8 +162,7 @@ void DsMenuProcess::ScrollToSelection()
     }
     if (_row == 0)
     {
-        if (!_settings.fixedButtons)
-            _scroll = 0;
+        _scroll = 0;
         return;
     }
     int y = (_row - 1) * ROW_HEIGHT;
@@ -194,30 +191,55 @@ void DsMenuProcess::SnapView()
 DsMenuProcess::Rect DsMenuProcess::GetHomeSelection() const
 {
     if (_savesOpen)
-        return { SAVES_X + 32, _savesTop + 24 + _savesRow * ROW_HEIGHT, 192, 47 };
+        return { SAVES_X + 30, _savesTop + 22 + _savesRow * ROW_HEIGHT, 195, 51 };
     if (_row == 0)
     {
-        static const Rect buttons[3] = { { 4, 0, 24, 23 }, { 115, 0, 25, 23 }, { 228, 0, 24, 23 } };
+        static const Rect buttons[3] = { { 1, 0, 29, 24 }, { 113, 0, 29, 24 }, { 226, 0, 29, 24 } };
         return buttons[_column];
     }
     u32 entry;
     bool isHalf = GetRow(_row, entry) == RowType::Apps;
-    return { isHalf && _column == 1 ? 128 : 32, GetRowTop(_row), isHalf ? 96 : 192, 47 };
+    return { isHalf && _column == 1 ? 126 : 30, GetRowTop(_row) - 2, isHalf ? 99 : 195, 51 };
 }
 
-/// The game whose saves are shown is on the top screen too, below the clock.
+/// The game that a page or the saves are about is on the top screen too, below the clock.
 void DsMenuProcess::UpdatePreview()
 {
-    if (_savesOpen == _previewShown)
+    // while something starts or is changed, what is there stays
+    if (_pageOpening || _page == Page::Starting || _page == Page::Working)
         return;
-    const GameTile* tile = _savesOpen ? _tileCache.Get(*_library, _savesGame) : nullptr;
-    // still being read, or the first frames of the slide, which have the saves to draw
-    if (_savesOpen && (!tile || _viewX < 100 * 256))
+    u32 game = _page != Page::Home ? _target : _savesOpen ? _savesGame : GameLibrary::NO_ENTRY;
+    bool isSettings = _page == Page::Settings;
+    if (isSettings || (_page == Page::Question && _question != Question::Delete) || !_library ||
+        (game != GameLibrary::NO_ENTRY && _library->GetEntry(game).isFolder))
+    {
+        game = GameLibrary::NO_ENTRY;
+    }
+    if (game == _previewGame && isSettings == _settingsPreviewShown && !_previewOutdated)
         return;
-    _previewShown = _savesOpen;
-    const char* name = _savesOpen ? _library->GetName(_savesGame) : "";
-    const GameDataEntry* data = _savesOpen ? _gameDataService.GetEntry(name) : nullptr;
-    _topScreen.ShowPreview(tile, name, data && data->favorite, data && data->completed);
+
+    if (isSettings)
+    {
+        _topScreen.ShowSettingsPreview(GetDsText(DsText::Settings), GetDsText(DsText::SettingsInfo1),
+            GetDsText(DsText::SettingsInfo2));
+    }
+    else if (game == GameLibrary::NO_ENTRY)
+    {
+        _topScreen.HidePreview();
+    }
+    else
+    {
+        const GameTile* tile = _tileCache.Get(*_library, game);
+        // still being read, or the first frames of the slide, which have the saves to draw
+        if (!tile || (_page == Page::Home && _previewGame != game && _viewX < 100 * 256))
+            return;
+        const char* name = _library->GetName(game);
+        const GameDataEntry* data = _gameDataService.GetEntry(name);
+        _topScreen.ShowPreview(tile, name, data && data->favorite, data && data->completed);
+    }
+    _previewGame = game;
+    _settingsPreviewShown = isSettings;
+    _previewOutdated = false;
 }
 
 void DsMenuProcess::UpdateHome()
@@ -235,8 +257,8 @@ void DsMenuProcess::UpdateHome()
 
     _canvas.SetOrigin(0, 0);
     int viewY = (_viewY + 128) >> 8;
-    // the saves have their title at the top, and the fixed buttons are over the rows
-    int homeFade = _settings.fixedButtons ? 0 : std::clamp(viewY, 0, 24);
+    // the saves have their title at the top
+    int homeFade = std::clamp(viewY, 0, 24);
     int savesFade = _savesGame == GameLibrary::NO_ENTRY ? 0 : std::clamp(viewY - _savesTop, 0, 24);
     UpdateFade(homeFade + (savesFade - homeFade) * _viewX / (SAVES_X * 256));
     if (_viewX < SAVES_X * 256)
@@ -244,21 +266,7 @@ void DsMenuProcess::UpdateHome()
     if (_savesGame != GameLibrary::NO_ENTRY)
         UpdateRows(1, GetRowAt(std::max(0, viewY - _savesTop)), GetRowAt(std::max(0, viewY - _savesTop + 191)));
 
-    if (_settings.fixedButtons && _viewX < SAVES_X * 128)
-    {
-        int level = std::max<int>(_appSettingsService.GetAppSettings().backlightLevel, 0);
-        if (_fixedButtonsDrawn != level)
-        {
-            _fixedButtonsDrawn = level;
-            _overlayChanged = true;
-            _overlay.Fill(0, 0, 256, 23, 0xE3E6EE);
-            _overlay.Fill(0, 23, 256, 1, 0x8D95A8);
-            DrawButtons(_overlay, 0);
-        }
-        // sprites added later are over those added before: the selector goes on top
-        AddOverlayRow(0, 0);
-    }
-    DrawSelector(GetHomeSelection(), !(_settings.fixedButtons && _row == 0 && !_savesOpen));
+    DrawSelector(GetHomeSelection(), true);
 }
 
 /// Draws the rows that came into view, over the ones that left it.
@@ -303,14 +311,12 @@ void DsMenuProcess::UpdateRows(int half, int firstRow, int lastRow)
     }
 }
 
-void DsMenuProcess::DrawButtons(Canvas& canvas, int y)
+void DsMenuProcess::DrawButtons(int y)
 {
     int level = _appSettingsService.GetAppSettings().backlightLevel;
-    DsMenuArt::Brightness(canvas, 16, y + 12, level < 0 ? 3 : level);
-    canvas.Fill(117, y + 1, 21, 21, 0x4A5468);
-    canvas.Fill(118, y + 2, 19, 19, 0xDFE3EC);
-    DsMenuArt::Console(canvas, 119, y + 3, true);
-    DsMenuArt::Gear(canvas, 240, y + 12);
+    DsMenuArt::Brightness(_canvas, 16, y + 12, level < 0 ? 3 : level);
+    DsMenuArt::DsButton(_canvas, 115, y);
+    DsMenuArt::Gear(_canvas, 240, y + 12);
 }
 
 void DsMenuProcess::DrawTileText(int x, int y, const char* line1, const char* line2, const char* line3, bool isDim)
@@ -322,14 +328,14 @@ void DsMenuProcess::DrawTileText(int x, int y, const char* line1, const char* li
         if (line && line[0])
             lines[count++] = line;
     }
-    int top = y + 22 - (count * 12 - 5) / 2;
+    int top = y + 22 - (count * 13 - 6) / 2;
     char text[GameTile::LINE_LENGTH];
     for (int i = 0; i < count; i++)
     {
         StringUtil::Copy(text, lines[i], sizeof(text));
         Canvas::FitText(text, sizeof(text), 134);
         u32 color = i != 0 && i == count - 1 ? DsMenuArt::INK_DIM : isDim ? DsMenuArt::INK_FAINT : DsMenuArt::INK;
-        _canvas.TextCentered(x + 118, top + i * 12, text, color);
+        _canvas.Text(x + 117 - (Canvas::MeasureText(text) + 1) / 2, top + i * 13, text, color);
     }
 }
 
@@ -342,7 +348,7 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
     if (tile && tile->hasIcon)
     {
         // color 0 of a banner is see-through, over the icon cell
-        _canvas.Icon(x + 8, y + 7, tile->icon, tile->palette, paletteSlot, game.isHidden);
+        _canvas.Icon(x + 7, y + 6, tile->icon, tile->palette, paletteSlot, game.isHidden);
     }
     else if (tile)
     {
@@ -351,7 +357,7 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
         StringUtil::Copy(text, extension ? extension + 1 : "", sizeof(text));
         for (char* letter = text; *letter; letter++)
             *letter = toupper(*letter);
-        DsMenuArt::PlainFile(_canvas, x + 8, y + 7, text);
+        DsMenuArt::PlainFile(_canvas, x + 7, y + 6, text);
     }
     if (tile)
         DrawTileText(x, y, tile->lines[0], tile->lines[1], tile->lines[2], game.isHidden);
@@ -363,7 +369,7 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
         DsMenuArt::Check(_canvas, x + (data->favorite ? 171 : 180), y + 5, 0x0A8A3A);
     // more than the main save: there is something to the right
     if (showArrow && (game.saveSlots & ~1u))
-        DsMenuArt::Arrow(_canvas, x + 195, y + 19, true, 0x8D95A8);
+        DsMenuArt::Arrow(_canvas, x + 195, y + 19, true, 0x888888);
     return tile != nullptr;
 }
 
@@ -379,11 +385,8 @@ bool DsMenuProcess::DrawHomeRow(int row)
         switch (GetRow(row, entry))
         {
             case RowType::Buttons:
-            {
-                if (!_settings.fixedButtons)
-                    DrawButtons(_canvas, 24);
+                DrawButtons(24);
                 break;
-            }
             case RowType::LastGame:
             {
                 if (entry != GameLibrary::NO_ENTRY)
@@ -391,40 +394,28 @@ bool DsMenuProcess::DrawHomeRow(int row)
                     isComplete = DrawGameTile(TILE_X, TILE_Y, entry, row % MAX_DRAWN_ROWS, true);
                     break;
                 }
-                DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
-                DsMenuArt::EmptyCard(_canvas, TILE_X + 8, TILE_Y + 7);
-                DrawTileText(TILE_X, TILE_Y, _library ? GetDsText(DsText::NoGamePlayed) : "", nullptr, nullptr, false);
+                DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y, true);
+                DsMenuArt::EmptyCard(_canvas, TILE_X + 7, TILE_Y + 6);
+                DrawTileText(TILE_X, TILE_Y, _library ? GetDsText(DsText::NoGamePlayed) : "", nullptr, nullptr, true);
                 break;
             }
             case RowType::Parent:
             {
                 DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
-                DsMenuArt::FolderIcon(_canvas, TILE_X + 8, TILE_Y + 7, true);
+                DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6, true);
                 DrawTileText(TILE_X, TILE_Y, GetDsText(DsText::ParentFolder), _library->GetName(_folder), nullptr, false);
                 break;
             }
             case RowType::Apps:
             {
-                DsMenuArt::Frame(_canvas, TILE_X, TILE_Y, HALF_TILE_WIDTH, TILE_HEIGHT);
-                DsMenuArt::PictoChatLogo(_canvas, TILE_X + 8, TILE_Y + 14);
-                DsMenuArt::Wireless(_canvas, TILE_X + 77, TILE_Y + 28);
-
-                const int x = HALF_TILE_X, y = TILE_Y;
-                DsMenuArt::Frame(_canvas, x, y, HALF_TILE_WIDTH, TILE_HEIGHT);
-                _canvas.Fill(x + 2, y + 2, 90, 14, 0xF4F5F9);
-                _canvas.Box(x + 2, y + 2, 90, 14, DsMenuArt::LINE);
-                _canvas.TextCentered(x + 47, y + 6, GetDsText(DsText::DownloadPlay), DsMenuArt::INK);
-                DsMenuArt::Console(_canvas, x + 17, y + 20, true);
-                for (int i = 0; i < 4; i++)
-                    _canvas.Fill(x + 37 + i * 3, y + 28 - i * 2, 1, 1 + i * 4, DsMenuArt::INK);
-                DsMenuArt::Console(_canvas, x + 50, y + 20, false);
-                DsMenuArt::Wireless(_canvas, x + 77, y + 28);
+                DsMenuArt::PictoChatTile(_canvas, TILE_X, TILE_Y);
+                DsMenuArt::DownloadPlayTile(_canvas, HALF_TILE_X, TILE_Y, GetDsText(DsText::DownloadPlay));
                 break;
             }
             case RowType::Folder:
             {
                 DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
-                DsMenuArt::FolderIcon(_canvas, TILE_X + 8, TILE_Y + 7, false);
+                DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6, false);
                 u32 games = _library->CountGamesIn(entry);
                 char text[32];
                 mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(games == 1 ? DsText::Game : DsText::Games));
@@ -457,7 +448,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
     if (row == 0)
     {
         for (int i = 0; i < 5; i++)
-            _canvas.Fill(17 + i, 24 + 11 - i, 1, i * 2 + 1, 0x3B4254);
+            _canvas.Fill(17 + i, 24 + 11 - i, 1, i * 2 + 1, 0x484848);
         const GameTile* tile = _tileCache.Get(*_library, _savesGame);
         char title[GameTile::LINE_LENGTH * 2];
         title[0] = 0;
@@ -485,7 +476,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
         DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
         if (slot == (u32)_newSaveSlot)
         {
-            DsMenuArt::SaveCard(_canvas, TILE_X + 8, TILE_Y + 7, "+");
+            DsMenuArt::SaveCard(_canvas, TILE_X + 7, TILE_Y + 6, "+");
             DrawTileText(TILE_X, TILE_Y, GetDsText(DsText::NewSave), GetDsText(DsText::NewSaveInfo), cheats, false);
         }
         else
@@ -516,7 +507,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
             char number[4] = "★";
             if (slot != 0)
                 mini_snprintf(number, sizeof(number), "%u", slot);
-            DsMenuArt::SaveCard(_canvas, TILE_X + 8, TILE_Y + 7, number);
+            DsMenuArt::SaveCard(_canvas, TILE_X + 7, TILE_Y + 6, number);
             if (cheats[0] && isLastUsed)
             {
                 // both have to fit in the two lines, so the time makes room
@@ -708,7 +699,7 @@ void DsMenuProcess::HandleHomeTap(const Point& point)
         return;
     }
 
-    int row = _settings.fixedButtons && point.y < 24 ? 0 : GetRowAt(point.y + _scroll);
+    int row = GetRowAt(point.y + _scroll);
     if (row == 0)
     {
         _row = 0;
@@ -1032,6 +1023,10 @@ void DsMenuProcess::UpdateSystemMenu()
         return;
     if (_systemMenuWorks)
     {
+        // the menu and its apps begin on white screens
+        _fadeToWhite = true;
+        if (_screenFade < 16)
+            return;
         // nothing may still be on its way to the card
         _gameDataService.SavePendingAsync(&_ioTaskQueue);
         _ioTaskQueue.WaitForQueued();

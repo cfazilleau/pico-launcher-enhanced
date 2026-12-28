@@ -16,6 +16,7 @@
 #include "PicoLoaderProcess.h"
 #include "backlightIpc.h"
 #include "picoLoaderBootstrap.h"
+#include "systemMenu/SystemGraphics.h"
 #include "DsMenuProcess.h"
 
 /// The paper is behind the 128 KB of the bitmap: its tiles first, then its map.
@@ -23,10 +24,9 @@
 #define PAPER_MAP_OFFSET    0x1000
 
 /// In the overlay canvas, and in the sprites 64 tiles for each 64x32.
-#define OVERLAY_BUTTONS_Y   0
-#define OVERLAY_MESSAGE_Y   32
-#define OVERLAY_SELECTOR_Y  64
-#define OVERLAY_ROW_SIZE    (256 * 32)
+#define OVERLAY_MESSAGE_Y    0
+#define OVERLAY_SELECTOR_Y   32
+#define OVERLAY_MESSAGE_SIZE (256 * 32)
 
 /// The message bar covers the bottom 19 lines.
 #define MESSAGE_Y           173
@@ -36,7 +36,7 @@
 #define FADE_START_Y        168
 #define FADE_HEIGHT         24
 
-static u8 sOverlayTiles[OVERLAY_ROW_SIZE * 2 + 256] alignas(32);
+static u8 sOverlayTiles[OVERLAY_MESSAGE_SIZE + 256] alignas(32);
 
 DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataService& gameDataService)
     : _appSettingsService(appSettingsService)
@@ -50,11 +50,10 @@ DsMenuProcess::DsMenuProcess(IAppSettingsService& appSettingsService, IGameDataS
     , _tileCache(&_ioTaskQueue, &_fileTypes)
     , _launcher(appSettingsService, gameDataService, _fileTypes, _ioTaskQueue)
     , _canvas(512, 256)
-    , _overlay(256, 96)
+    , _overlay(256, 64)
 {
     _pathToSelect[0] = 0;
     _message[0] = 0;
-    _coverPath[0] = 0;
     _newCheatsPath[0] = 0;
     _input[0] = 0;
 }
@@ -70,8 +69,10 @@ void DsMenuProcess::Run()
     if (backlightLevel >= 0)
         backlight_setLevel(backlightLevel);
 
+    SystemGraphics::StartLoading();
     InitDsMenuSounds();
     InitVram();
+    SystemGraphics::FinishLoading();
     ApplyLook();
     _ioTaskQueue.StartThread(1, _ioTaskThreadStack, sizeof(_ioTaskThreadStack));
 
@@ -98,6 +99,7 @@ void DsMenuProcess::Run()
     _ioTaskQueue.WaitForQueued();
     _tileCache.Clear();
     _ioTaskQueue.StopThread();
+    SystemGraphics::Unload();
 
     dma_ntrStopSafe(0);
     REG_BLDCNT = 0;
@@ -144,11 +146,11 @@ void DsMenuProcess::InitVram()
     _topScreen.InitVram();
 }
 
-/// The lines and dots repeat every 48 pixels, six tiles.
+/// The lines and dots repeat every 48 pixels, six tiles. The same as in the DS menu.
 void DsMenuProcess::InitPaper()
 {
     // in the last palette of 16, which no game icon uses: see Canvas::Icon
-    static const u32 colors[4] = { 0xF2F3F7, 0xE6E8EF, 0xB9BFCD, 0x8D95A8 };
+    static const u32 colors[3] = { 0xF8F8F8, 0xE0E0E0, 0xA8A8A8 };
     for (int tile = 0; tile < 36; tile++)
     {
         for (int y = 0; y < 8; y++)
@@ -158,10 +160,11 @@ void DsMenuProcess::InitPaper()
             {
                 int pageX = tile % 6 * 8 + x, pageY = tile / 6 * 8 + y;
                 int color = 1 + (pageY & 1);
-                if (pageX == 31 || pageY == 23)
+                if (pageX >= 30 && pageX <= 32 && pageY >= 25 && pageY <= 29)
+                    color = 1;
+                if (pageX == 31 || pageY == 23 ||
+                    (pageX >= 30 && pageX <= 32 && pageY >= 22 && pageY <= 24))
                     color = 3;
-                if (pageX >= 30 && pageX <= 32 && pageY >= 22 && pageY <= 24)
-                    color = 4;
                 row |= color << (x * 4);
             }
             *(vu32*)(PAPER_VRAM + tile * 32 + y * 4) = row;
@@ -174,7 +177,7 @@ void DsMenuProcess::InitPaper()
             map[(x >> 5) * 1024 + y * 32 + (x & 31)] = (y % 6 * 6 + x % 6) | (15 << 12);
     }
     REG_BG0CNT = (1 << 14) | (PAPER_MAP_OFFSET / 0x800 << 8) | 2;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 3; i++)
     {
         u32 color = colors[i];
         u16 value = ((color >> 19) & 31) | (((color >> 11) & 31) << 5) | (((color >> 3) & 31) << 10);
@@ -189,9 +192,8 @@ void DsMenuProcess::ApplyLook()
     _topScreen.SetColors(_colors);
     _overlay.ResetColors();
     _overlay.SetOrigin(0, 0);
-    _overlay.Clear(0, 0, 256, 96);
+    _overlay.Clear(0, 0, 256, 64);
     DsMenuArt::SelectorCorner(_overlay, 0, OVERLAY_SELECTOR_Y, _colors);
-    _fixedButtonsDrawn = -1;
     _messageDrawn = false;
 }
 
@@ -279,6 +281,7 @@ void DsMenuProcess::UpdateLibrary()
             _folder = folder[0] ? _library->Find(folder) : GameLibrary::NO_ENTRY;
             _target = target[0] ? _library->Find(target) : GameLibrary::NO_ENTRY;
             u32 savesGame = saves[0] ? _library->Find(saves) : GameLibrary::NO_ENTRY;
+            _previewOutdated = true;
             if (savesGame == GameLibrary::NO_ENTRY || !_savesOpen)
                 _savesOpen = false;
             _savesGame = savesGame;
@@ -366,7 +369,6 @@ void DsMenuProcess::Update()
 {
     _gameDataService.SavePendingAsync(&_ioTaskQueue);
     UpdateLibrary();
-    UpdateCover();
     if (_operation != Operation::None && _operationDone)
         FinishOperation();
 
@@ -470,65 +472,6 @@ void DsMenuProcess::UpdateTouch()
     }
 }
 
-void DsMenuProcess::UpdateCover()
-{
-    if (_coverRunning)
-    {
-        if (!_coverDone)
-            return;
-        _coverRunning = false;
-        if (_coverFound)
-        {
-            const char* fileName = strrchr(_coverPath, '/') + 1;
-            char title[96];
-            StringUtil::Copy(title, fileName, sizeof(title));
-            char* extension = strrchr(title, '.');
-            if (extension)
-                *extension = 0;
-            _topScreen.ShowCover(_coverPixels.get(), _coverPalette, title);
-        }
-        else
-        {
-            _topScreen.HideCover();
-        }
-        return;
-    }
-
-    u32 entry = _settings.showCover && _library ? (_savesOpen ? _savesGame : GetSelectedEntry()) : GameLibrary::NO_ENTRY;
-    if (entry == GameLibrary::NO_ENTRY || _library->GetEntry(entry).isFolder)
-    {
-        _coverPath[0] = 0;
-        _topScreen.HideCover();
-        return;
-    }
-    if (_page != Page::Home || strcmp(_library->GetPath(entry), _coverPath) == 0)
-        return;
-    // waits until the selector rests, and for the game code the covers go by
-    if (_row != _coverRow)
-    {
-        _coverRow = _row;
-        _coverFrames = 0;
-    }
-    if (++_coverFrames < 12)
-        return;
-    const GameTile* tile = _tileCache.Get(*_library, entry);
-    if (!tile)
-        return;
-    if (!_coverPixels)
-        _coverPixels = std::unique_ptr<u8[]>(new(cache_align) u8[128 * 96]);
-    strcpy(_coverPath, tile->path);
-    strcpy(_coverGameCode, tile->gameCode);
-    _coverFile = tile->fileRef;
-    _coverDone = false;
-    _coverRunning = true;
-    _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
-    {
-        _coverFound = _tileCache.ReadCover(_coverPath, _coverFile, _coverGameCode, _coverPixels.get(), _coverPalette);
-        _coverDone = true;
-        return TaskResult<void>::Completed();
-    });
-}
-
 /// Fades the rows out at the bottom, and at the top as far as something scrolled away
 /// there: at the start of the page nothing is above the buttons.
 void DsMenuProcess::UpdateFade(int topAmount)
@@ -578,7 +521,7 @@ void DsMenuProcess::DrawSelector(const Rect& rect, bool scrolls)
         oam->attr0 = GFX_OAM_ATTR0_Y(y) | GFX_OAM_ATTR0_PLTT256 | GFX_OAM_ATTR0_SHAPE_16_16;
         oam->attr1 = GFX_OAM_ATTR1_X(x) | GFX_OAM_ATTR1_SIZE_16_16 |
             (i & 1 ? GFX_OAM_ATTR1_HFLIP : 0) | (i & 2 ? GFX_OAM_ATTR1_VFLIP : 0);
-        oam->attr2 = 2 * OVERLAY_ROW_SIZE / 128;
+        oam->attr2 = OVERLAY_MESSAGE_SIZE / 128;
     }
 }
 
@@ -597,27 +540,27 @@ void DsMenuProcess::DrawOverlay()
         }
         // comes up from the edge of the screen and goes back there
         int moving = std::min(_messageFrames, MESSAGE_FRAMES - 1 - _messageFrames);
-        AddOverlayRow(1, std::max(MESSAGE_Y, 188 - moving * 4));
+        AddMessageSprites(std::max(MESSAGE_Y, 188 - moving * 4));
     }
 
     // done here, to have more of the vblank for the rows
     if (_overlayChanged)
     {
-        for (int i = 0; i < 8; i++)
-            _overlay.CopyAsTiles(i % 4 * 64, i / 4 * 32, 8, 4, sOverlayTiles + i * 64 * 32);
-        _overlay.CopyAsTiles(0, OVERLAY_SELECTOR_Y, 2, 2, sOverlayTiles + 2 * OVERLAY_ROW_SIZE);
+        for (int i = 0; i < 4; i++)
+            _overlay.CopyAsTiles(i * 64, OVERLAY_MESSAGE_Y, 8, 4, sOverlayTiles + i * 64 * 32);
+        _overlay.CopyAsTiles(0, OVERLAY_SELECTOR_Y, 2, 2, sOverlayTiles + OVERLAY_MESSAGE_SIZE);
         DC_FlushRange(sOverlayTiles, sizeof(sOverlayTiles));
     }
 }
 
-void DsMenuProcess::AddOverlayRow(int row, int y)
+void DsMenuProcess::AddMessageSprites(int y)
 {
     gfx_oam_entry_t* oam = _oam.AllocOams(4);
     for (int i = 0; i < 4; i++)
     {
         oam[i].attr0 = GFX_OAM_ATTR0_Y(y) | GFX_OAM_ATTR0_PLTT256 | GFX_OAM_ATTR0_SHAPE_64_32;
         oam[i].attr1 = GFX_OAM_ATTR1_X(i * 64) | GFX_OAM_ATTR1_SIZE_64_32;
-        oam[i].attr2 = (row * OVERLAY_ROW_SIZE + i * 64 * 32) / 128;
+        oam[i].attr2 = i * 64 * 32 / 128;
     }
 }
 
@@ -649,7 +592,7 @@ void DsMenuProcess::VBlank()
     REG_BG0HOFS = viewX % 48;
     REG_BG0VOFS = ((viewY % 48) + 48) % 48;
 
-    if (_exit)
+    if (_exit || _fadeToWhite)
     {
         if (_screenFade < 16)
             _screenFade++;

@@ -27,6 +27,8 @@ public:
     void SetFixedColor(u32 index, u16 color) { _palette[index] = color; _paletteChanged = true; }
     /// @brief The palette place of \p color, 0xRRGGBB.
     u32 Ink(u32 color);
+    /// @brief Text is in the small letters of the status bar from here on.
+    void SetSmallText(bool smallText) { _smallText = smallText; }
 
     /// @brief Everything is drawn this far to the right and down from here on.
     void SetOrigin(int x, int y) { _originX = x; _originY = y; }
@@ -40,20 +42,24 @@ public:
     void Pixel(int x, int y, u32 color) { Fill(x, y, 1, 1, color); }
 
     /// @brief Draws UTF-8 text with the top of its capitals on \p y.
-    /// @param scale 2 makes the letters twice as large.
-    void Text(int x, int y, const char* text, u32 color, int scale = 1);
-    void TextCentered(int x, int y, const char* text, u32 color, int scale = 1);
+    void Text(int x, int y, const char* text, u32 color);
+    void TextCentered(int x, int y, const char* text, u32 color);
     void TextRight(int x, int y, const char* text, u32 color);
-    static int MeasureText(const char* text);
+    static int MeasureText(const char* text, bool smallText = false);
     /// @brief Shortens \p text in place, with "..." at the end, until it is at most
     ///        \p maxWidth pixels wide.
     /// @param bufferSize The size of the buffer \p text is in.
-    static void FitText(char* text, u32 bufferSize, int maxWidth);
+    static void FitText(char* text, u32 bufferSize, int maxWidth, bool smallText = false);
 
     /// @brief Draws a 32x32 icon in the 16 color tile format of the banners.
     /// @param paletteSlot Which of the icon palettes it takes, less than ICON_PALETTE_COUNT.
     /// @param dimmed Mixes the colors with white, for hidden files.
     void Icon(int x, int y, const u8* tiles, const u16* palette, u32 paletteSlot, bool dimmed);
+
+    /// @brief Draws a picture of 16 color tiles.
+    /// @param right Leaves out what is on or after this x.
+    void Tiles(int x, int y, int width, int height, const u8* tiles, const u16* palette, bool flipX, bool flipY,
+        int right);
 
     /// @brief Copies what changed to the bitmap in video memory. Only during vblank.
     void Upload(vu16* bitmap, vu16* palette);
@@ -70,6 +76,7 @@ private:
     int _height;
     int _originX = 0;
     int _originY = 0;
+    bool _smallText = false;
     u32 _colorCount = 1;
     bool _paletteChanged = true;
     /// @brief The lines to copy, as one bit each, for the left and the right 256 pixels.
@@ -77,5 +84,5 @@ private:
 
     void MarkChanged(int x, int y, int width, int height);
     void FillInk(int x, int y, int width, int height, u32 ink);
-    static const struct DsMenuGlyph& FindGlyph(u32 character);
+    u32 InkOfValue(u16 value);
 };

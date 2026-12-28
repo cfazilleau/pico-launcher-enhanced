@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <nds/arm9/cache.h>
 #include <libtwl/dma/dmaNitro.h>
+#include "systemMenu/SystemGraphics.h"
 #include "DsMenuFontData.h"
 #include "Canvas.h"
 
@@ -49,8 +50,11 @@ void Canvas::ResetColors()
 
 u32 Canvas::Ink(u32 color)
 {
-    int r = (color >> 19) & 31, g = (color >> 11) & 31, b = (color >> 3) & 31;
-    u16 value = r | (g << 5) | (b << 10);
+    return InkOfValue(((color >> 19) & 31) | (((color >> 11) & 31) << 5) | (((color >> 3) & 31) << 10));
+}
+
+u32 Canvas::InkOfValue(u16 value)
+{
     for (u32 i = 1; i < _colorCount; i++)
     {
         if (_palette[i] == value)
@@ -64,6 +68,7 @@ u32 Canvas::Ink(u32 color)
     }
 
     // full: the closest one will do
+    int r = value & 31, g = (value >> 5) & 31, b = (value >> 10) & 31;
     u32 best = 1;
     int bestDistance = INT32_MAX;
     for (u32 i = 1; i < _colorCount; i++)
@@ -165,70 +170,114 @@ void Canvas::Gradient(int x, int y, int width, int height, u32 topColor, u32 bot
     }
 }
 
-const DsMenuGlyph& Canvas::FindGlyph(u32 character)
+/// The letter the console's own menu has, or the drawn one.
+static void findLetter(u32 character, bool isSmall, SystemGraphics::Letter& letter)
 {
+    if (SystemGraphics::FindLetter(character, isSmall, letter))
+        return;
     const DsMenuGlyph* end = gDsMenuGlyphs + gDsMenuGlyphCount;
     const DsMenuGlyph* glyph = std::lower_bound(gDsMenuGlyphs, end, character,
         [] (const DsMenuGlyph& glyph, u32 value) { return glyph.character < value; });
-    if (glyph != end && glyph->character == character)
-        return *glyph;
-    return gDsMenuGlyphs['?' - ' '];
+    if (glyph == end || glyph->character != character)
+        glyph = &gDsMenuGlyphs['?' - ' '];
+    letter.advance = glyph->advance;
+    letter.above = 4;
+    letter.height = 13;
+    memcpy(letter.rows, glyph->rows, sizeof(letter.rows));
 }
 
-void Canvas::Text(int x, int y, const char* text, u32 color, int scale)
+void Canvas::Text(int x, int y, const char* text, u32 color)
 {
     u32 ink = Ink(color);
-    y -= 4 * scale;
+    // the large letters of the console are two dots higher than the drawn ones
+    if (SystemGraphics::IsLoaded() && !_smallText)
+        y--;
     while (*text)
     {
-        const DsMenuGlyph& glyph = FindGlyph(nextCharacter(text));
-        for (int row = 0; row < 13; row++)
+        SystemGraphics::Letter letter;
+        findLetter(nextCharacter(text), _smallText, letter);
+        for (int row = 0; row < letter.height; row++)
         {
-            u32 pixels = glyph.rows[row];
+            u32 pixels = letter.rows[row];
             for (int column = 0; pixels != 0; column++, pixels = (pixels << 1) & 0xFFFF)
             {
                 if (pixels & 0x8000)
-                    FillInk(x + column * scale, y + row * scale, scale, scale, ink);
+                    FillInk(x + column, y - letter.above + row, 1, 1, ink);
             }
         }
-        x += glyph.advance * scale;
+        x += letter.advance;
     }
 }
 
-void Canvas::TextCentered(int x, int y, const char* text, u32 color, int scale)
+void Canvas::TextCentered(int x, int y, const char* text, u32 color)
 {
-    Text(x - MeasureText(text) * scale / 2, y, text, color, scale);
+    Text(x - MeasureText(text, _smallText) / 2, y, text, color);
 }
 
 void Canvas::TextRight(int x, int y, const char* text, u32 color)
 {
-    Text(x - MeasureText(text), y, text, color);
+    Text(x - MeasureText(text, _smallText), y, text, color);
 }
 
-int Canvas::MeasureText(const char* text)
+int Canvas::MeasureText(const char* text, bool smallText)
 {
     int width = 0;
     while (*text)
-        width += FindGlyph(nextCharacter(text)).advance;
+    {
+        SystemGraphics::Letter letter;
+        findLetter(nextCharacter(text), smallText, letter);
+        width += letter.advance;
+    }
     return width;
 }
 
-void Canvas::FitText(char* text, u32 bufferSize, int maxWidth)
+void Canvas::FitText(char* text, u32 bufferSize, int maxWidth, bool smallText)
 {
-    if (MeasureText(text) <= maxWidth)
+    if (MeasureText(text, smallText) <= maxWidth)
         return;
-    maxWidth -= MeasureText("...");
+    maxWidth -= MeasureText("...", smallText);
     int width = 0;
     const char* position = text;
     const char* next = text;
     while (*next)
     {
-        width += FindGlyph(nextCharacter(next)).advance;
+        SystemGraphics::Letter letter;
+        findLetter(nextCharacter(next), smallText, letter);
+        width += letter.advance;
         if (width > maxWidth || (u32)(next - text) + 4 > bufferSize)
             break;
         position = next;
     }
     strcpy(text + (position - text), "...");
+}
+
+void Canvas::Tiles(int x, int y, int width, int height, const u8* tiles, const u16* palette, bool flipX, bool flipY,
+    int right)
+{
+    x += _originX;
+    y += _originY;
+    right = std::min(right + _originX, _width);
+    u32 inks[16] = {};
+    for (int row = 0; row < height; row++)
+    {
+        int line = (y + (flipY ? height - 1 - row : row)) & 255;
+        if (line >= _height)
+            continue;
+        const u8* tileRow = &tiles[(row >> 3) * (width >> 3) * 32 + (row & 7) * 4];
+        for (int column = 0; column < width; column++)
+        {
+            u32 pixel = tileRow[(column >> 3) * 32 + ((column & 7) >> 1)];
+            pixel = column & 1 ? pixel >> 4 : pixel & 15;
+            int pixelX = x + (flipX ? width - 1 - column : column);
+            // color 0 is see-through
+            if (pixel == 0 || pixelX < 0 || pixelX >= right)
+                continue;
+            if (inks[pixel] == 0)
+                inks[pixel] = InkOfValue(palette[pixel] & 0x7FFF);
+            _pixels[line * _width + pixelX] = inks[pixel];
+        }
+    }
+    MarkChanged(x, y, width, height);
 }
 
 void Canvas::Icon(int x, int y, const u8* tiles, const u16* palette, u32 paletteSlot, bool dimmed)
