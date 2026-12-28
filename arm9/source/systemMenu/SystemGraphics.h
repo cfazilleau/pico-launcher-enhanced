@@ -27,7 +27,7 @@ enum class SystemPicture
     ManualStart = 127           // 15x16
 };
 
-/// @brief The pictures and letters of the console's own menu, read from the firmware of
+/// @brief The pictures, letters and sounds of the console's own menu, read from the firmware of
 ///        the console the launcher runs on. None of them come with the launcher.
 ///
 ///        Only for the version of the menu that the places below are known for. With any
@@ -51,6 +51,8 @@ public:
     /// @brief Waits for the ARM7 and unpacks them.
     static void FinishLoading();
     static void Unload();
+    /// @brief The sounds, for SystemSounds, or nullptr. Whoever takes them frees them.
+    static u8* TakeSounds();
     static bool IsLoaded() { return sPictures != nullptr; }
 
     /// @brief One of the 16 shades of the favorite color in the console's settings, as
@@ -67,4 +69,5 @@ public:
 private:
     static u8* sPictures;
     static u8* sLetters;
+    static u8* sSounds;
 };

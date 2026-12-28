@@ -598,7 +598,7 @@ void DsMenuProcess::HandleHomeKeys()
     }
     else if (_inputRepeater.Triggered(InputKey::Start))
     {
-        PlaySound(DsMenuSound::Select);
+        PlaySound(DsMenuSound::Open);
         OpenPage(Page::Settings);
         return;
     }
@@ -742,7 +742,7 @@ void DsMenuProcess::ActivateRow()
     {
         case RowType::Buttons:
         {
-            PlaySound(DsMenuSound::Select);
+            PlaySound(_column == 0 ? DsMenuSound::Select : DsMenuSound::Open);
             if (_column == 0)
                 ChangeBrightness();
             else if (_column == 1)
@@ -967,7 +967,7 @@ void DsMenuProcess::JumpToLetter(int direction)
 
 void DsMenuProcess::LaunchGame(u32 game, int saveSlot)
 {
-    PlaySound(DsMenuSound::Select);
+    PlaySound(DsMenuSound::Open);
     _target = game;
     _launchIsApp = false;
     _launcher.Start(_library->GetPath(game), saveSlot, _library->GetEntry(game).saveSlots, true,
@@ -981,7 +981,7 @@ void DsMenuProcess::OpenApp(bool pictoChat)
     // the folder of the card is known after the first list
     if (!_library)
         return;
-    PlaySound(DsMenuSound::Select);
+    PlaySound(DsMenuSound::Open);
     _appIsPictoChat = pictoChat;
     char path[sizeof(_root) + 32];
     mini_snprintf(path, sizeof(path), "%s%s", _root, pictoChat ? PICTOCHAT_PATH : DOWNLOAD_PLAY_PATH);

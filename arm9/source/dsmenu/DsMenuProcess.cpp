@@ -70,9 +70,9 @@ void DsMenuProcess::Run()
         backlight_setLevel(backlightLevel);
 
     SystemGraphics::StartLoading();
-    InitDsMenuSounds();
     InitVram();
     SystemGraphics::FinishLoading();
+    InitDsMenuSounds();
     ApplyLook();
     _ioTaskQueue.StartThread(1, _ioTaskThreadStack, sizeof(_ioTaskThreadStack));
 

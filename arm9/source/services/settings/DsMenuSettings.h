@@ -13,5 +13,5 @@ public:
     bool showFolders = false;
     bool showHiddenFiles = false;
     DsMenuSort sort = DsMenuSort::Name;
-    bool sounds = false;
+    bool sounds = true;
 };

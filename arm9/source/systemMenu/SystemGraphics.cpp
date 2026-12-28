@@ -25,6 +25,8 @@
 #define LARGE_CHARACTERS    0x02D44
 #define SMALL_LETTERS       0x05B18
 #define SMALL_CHARACTERS    0x02F20
+#define SOUNDS_START        0x07078
+#define SOUNDS_END          0x09A98
 #define PICTURES_START      0x17BC0
 #define PICTURES_END        0x2F0BC
 #define PALETTES            0x17BC0
@@ -37,6 +39,7 @@
 
 u8* SystemGraphics::sPictures = nullptr;
 u8* SystemGraphics::sLetters = nullptr;
+u8* SystemGraphics::sSounds = nullptr;
 
 static u8* sBuffer = nullptr;
 static system_menu_data_t* sData = nullptr;
@@ -200,6 +203,9 @@ void SystemGraphics::FinishLoading()
             memcpy(letters, unpacked + LETTERS_START, LETTERS_END - LETTERS_START);
             sPictures = pictures;
             sLetters = letters;
+            sSounds = (u8*)malloc(SOUNDS_END - SOUNDS_START);
+            if (sSounds)
+                memcpy(sSounds, unpacked + SOUNDS_START, SOUNDS_END - SOUNDS_START);
         }
         else
         {
@@ -210,6 +216,13 @@ void SystemGraphics::FinishLoading()
     }
     free(sBuffer);
     sBuffer = nullptr;
+}
+
+u8* SystemGraphics::TakeSounds()
+{
+    u8* sounds = sSounds;
+    sSounds = nullptr;
+    return sounds;
 }
 
 void SystemGraphics::Unload()

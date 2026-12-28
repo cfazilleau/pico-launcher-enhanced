@@ -283,7 +283,7 @@ void DsMenuProcess::HandlePageKeys()
 /// What B does.
 void DsMenuProcess::GoBack()
 {
-    PlaySound(DsMenuSound::Back);
+    PlaySound(_page == Page::Question || _page == Page::Keyboard ? DsMenuSound::Cancel : DsMenuSound::Back);
     if (_page == Page::Settings)
     {
         CloseSettings();
@@ -475,7 +475,7 @@ void DsMenuProcess::ChangeSetting(int direction)
     }
     _settingsChanged = true;
     _pageChanged = true;
-    PlaySound(DsMenuSound::Move);
+    PlaySound(direction < 0 ? DsMenuSound::Down : DsMenuSound::Up);
 }
 
 void DsMenuProcess::CloseSettings()
@@ -511,7 +511,7 @@ void DsMenuProcess::OpenFileMenu(u32 entry)
         Say(DsText::Reading);
         return;
     }
-    PlaySound(DsMenuSound::Select);
+    PlaySound(DsMenuSound::Open);
     _target = entry;
     OpenPage(Page::File);
 }
@@ -620,7 +620,8 @@ void DsMenuProcess::ActivateFileMenu()
         Say(DsText::ErrorProtected);
         return;
     }
-    PlaySound(DsMenuSound::Select);
+    // the keyboard and the questions come up with another sound than a list
+    PlaySound(_item == 0 || _item == 2 || _item == 5 ? DsMenuSound::Open : DsMenuSound::Select);
     switch (_item)
     {
         case 0:
@@ -897,20 +898,23 @@ void DsMenuProcess::Type(const char* letter)
         return;
     }
     strcat(_input, letter);
-    PlaySound(DsMenuSound::Move);
+    PlaySound(DsMenuSound::Type);
 }
 
 void DsMenuProcess::EraseLetter()
 {
     int length = strlen(_input);
     if (length == 0)
+    {
+        PlaySound(DsMenuSound::Refuse);
         return;
+    }
     length--;
     while (length > 0 && (_input[length] & 0xC0) == 0x80)
         length--;
     _input[length] = 0;
     _inputChanged = true;
-    PlaySound(DsMenuSound::Back);
+    PlaySound(DsMenuSound::Type);
 }
 
 void DsMenuProcess::FinishKeyboard()
@@ -1103,7 +1107,7 @@ void DsMenuProcess::FinishOperation()
 
 void DsMenuProcess::OpenCheats(u32 game, u32 slot)
 {
-    PlaySound(DsMenuSound::Select);
+    PlaySound(DsMenuSound::Open);
     _cheatsReady = false;
     _cheatsShown = false;
     _cheatsChanged = false;
@@ -1329,7 +1333,7 @@ void DsMenuProcess::AnswerQuestion()
         GoBack();
         return;
     }
-    PlaySound(DsMenuSound::Select);
+    PlaySound(DsMenuSound::Open);
     if (_question == Question::Delete)
     {
         StartOperation(Operation::Delete);

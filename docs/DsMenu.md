@@ -61,11 +61,13 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Folders | `folders` | `false` for one list (default), `true` to browse folders |
 | Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
 | Sort by | `sort` | `name` (default), `recent` |
-| Sounds | `sounds` | `false` (default), `true` |
+| Sounds | `sounds` | `true` (default), `false` |
 
 Themes, background music, statistics and the filters were part of the browser and aren't in the DS menu.
 
-## The pictures and letters
-The icons, bars and letters are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself and its own font.
+## The pictures, letters and sounds
+The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps.
+
+The sounds of the menu are notes and very short samples. The launcher plays each of the nine it uses into memory once, when it starts.
 
 The letters of that font are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.

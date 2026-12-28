@@ -1,7 +1,8 @@
 #pragma once
 
-enum class DsMenuSound { Move, Select, Back, Refuse, Count };
+enum class DsMenuSound { Move, Open, Select, Back, Cancel, Refuse, Type, Up, Down, Count };
 
-/// The sounds of the DS menu, a few short beeps that are worked out here.
+/// The sounds of the console's own menu, or a few short beeps when they aren't there. After
+/// SystemGraphics::FinishLoading.
 void InitDsMenuSounds();
 void PlayDsMenuSound(DsMenuSound sound);
