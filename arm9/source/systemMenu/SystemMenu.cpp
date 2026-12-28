@@ -159,8 +159,9 @@ static u32 addToCrc16(u32 crc, const u8* data, u32 size)
 ///     ...
 ///         if (r5) picked = UpdateMenu();
 ///
-/// Leaving out the first call and putting the number of the app in place of the second
-/// starts the app the way the menu does, without the menu and the health warning.
+/// With the number of the app in place of the second call, the app starts the way the menu
+/// starts it, before the menu and the health warning are shown. OpenMenu has to stay, since
+/// it turns on the display that the apps draw on.
 void SystemMenu::OpenAppDirectly(App app)
 {
     // from after the call to OpenMenu to the first test of what was picked, with 0 for the
@@ -179,22 +180,19 @@ void SystemMenu::OpenAppDirectly(App app)
     };
     constexpr u32 LENGTH = sizeof(sMainLoop) / 2;
     constexpr u32 UPDATE_MENU = 19;
-    constexpr u16 NOP = 0x46C0;
 
     u16* code = (u16*)_arm9Code.get();
-    for (u32 i = 2; i + LENGTH <= _arm9Size / 2; i++)
+    for (u32 i = 0; i + LENGTH <= _arm9Size / 2; i++)
     {
         u32 matching = 0;
         while (matching < LENGTH && (sMainLoop[matching] == 0 || sMainLoop[matching] == code[i + matching]))
             matching++;
-        // both have to be calls
-        if (matching < LENGTH || (code[i - 2] & 0xF800) != 0xF000 || (code[i - 1] & 0xF800) != 0xF800 ||
+        // it has to be a call
+        if (matching < LENGTH ||
             (code[i + UPDATE_MENU] & 0xF800) != 0xF000 || (code[i + UPDATE_MENU + 1] & 0xF800) != 0xF800)
             continue;
-        code[i - 2] = NOP;
-        code[i - 1] = NOP;
         code[i + UPDATE_MENU] = 0x2000 | (u32)app; // movs r0, #app
-        code[i + UPDATE_MENU + 1] = NOP;
+        code[i + UPDATE_MENU + 1] = 0x46C0;   // nop
         return;
     }
 }
