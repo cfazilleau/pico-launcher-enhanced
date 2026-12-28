@@ -277,6 +277,29 @@ static bool isIn(int x, int y, int left, int top, int width, int height)
     return x >= left && x < left + width && y >= top && y < top + height;
 }
 
+void DsMenuProcess::HandlePageDrag()
+{
+    if (_page != Page::Settings && _page != Page::Move && (_page != Page::Cheats || !_cheatsShown))
+        return;
+    if (_touchStart.y < 24 || _touchStart.y >= 24 + LIST_ROWS * 24)
+        return;
+    int dy = _touchPoint.y - _touchStart.y;
+    if (std::abs(dy) > 6)
+        _dragged = true;
+    if (!_dragged)
+        return;
+
+    // row by row, a row goes along once the pen is halfway to the next one
+    int count = _page == Page::Settings ? GetSettingCount() : _page == Page::Move ? _folderCount : GetCheatCount();
+    int rows = (std::abs(dy) + 12) / 24;
+    int scroll = std::clamp(_touchScroll + (dy < 0 ? rows : -rows), 0, std::max(0, count - LIST_ROWS));
+    if (scroll == _itemScroll)
+        return;
+    _itemScroll = scroll;
+    _item = std::clamp(_item, scroll, scroll + LIST_ROWS - 1);
+    _pageChanged = true;
+}
+
 void DsMenuProcess::HandlePageTap(const Point& point)
 {
     int x = point.x, y = point.y;

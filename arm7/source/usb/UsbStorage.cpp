@@ -5,6 +5,7 @@
 #include <libtwl/rtos/rtosMutex.h>
 #include <libtwl/rtos/rtosThread.h>
 #include "tusb.h"
+#include "device/dcd.h"
 #include "ipcChannels.h"
 #include "usbDriveData.h"
 #include "UsbStorage.h"
@@ -15,6 +16,12 @@
 // IPC_USB_STATE_OFF.
 
 #define BLOCK_SIZE  512
+
+/// What a file system says about itself, in its first block and in the second entry of the FAT.
+#define DIRTY_BOOT  1
+#define DIRTY_FAT   2
+/// For a card that was marked before: longer without a write is good enough.
+#define QUIET_FRAMES    60
 
 extern FN_MEDIUM_READSECTORS _DLDI_readSectors_ptr;
 extern FN_MEDIUM_WRITESECTORS _DLDI_writeSectors_ptr;
@@ -34,7 +41,14 @@ static u8 sSentState = IPC_USB_STATE_OFF;
 /// @brief Nothing of the PC gets to the card while this is false. Changed with the mutex held.
 static volatile bool sIsActive = false;
 static volatile bool sIsEjected = false;
+/// @brief Of TinyUSB's own tud_mounted() the last connection is left after tud_disconnect().
+static volatile bool sIsMounted = false;
+static volatile bool sIsSuspended = false;
 static bool sWasMounted = false;
+/// @brief The DIRTY_* that the card already had when the PC got it.
+static u32 sOldDirty = 0;
+static u32 sLastWritten = 0;
+static u32 sQuietFrames = 0;
 
 static void ipcMessageHandler(u32 channel, u32 data, void* arg)
 {
@@ -74,6 +88,35 @@ static u32 findBlockCount()
             blockCount = end;
     }
     return blockCount;
+}
+
+/// While something is written, Windows and Linux have a mark in the first block of the file
+/// system, and some others in the FAT. It goes away on an eject, or with Windows also when
+/// nothing was written for some seconds.
+static u32 readDirty()
+{
+    if (sData->fatStart == 0)
+        return 0;
+    u32 dirty = 0;
+    rtos_lockMutex(&gCardMutex);
+    if (_DLDI_readSectors_ptr(sData->volumeStart, 1, sBlock) && (sBlock[sData->isFat32 ? 0x41 : 0x25] & 1))
+        dirty |= DIRTY_BOOT;
+    // here the bit is set when all is well
+    if (_DLDI_readSectors_ptr(sData->fatStart, 1, sBlock) && !(sBlock[sData->isFat32 ? 7 : 3] & (sData->isFat32 ? 0x08 : 0x80)))
+        dirty |= DIRTY_FAT;
+    rtos_unlockMutex(&gCardMutex);
+    return dirty;
+}
+
+/// An eject in the taskbar of Windows doesn't tell the drive anything, it only stops the port.
+/// That looks the same as a pulled cable, so what counts is whether everything was written.
+static bool isEverythingWritten()
+{
+    u32 dirty = readDirty();
+    if (dirty & ~sOldDirty)
+        return false;
+    // a mark from before says nothing, it stays until the card is repaired
+    return (sData->fatStart != 0 && !(sOldDirty & DIRTY_BOOT)) || sQuietFrames >= QUIET_FRAMES;
 }
 
 static void threadMain(void* arg)
@@ -137,6 +180,10 @@ static void start()
             return;
         }
     }
+    sIsMounted = false;
+    sOldDirty = readDirty();
+    sLastWritten = 0;
+    sQuietFrames = 0;
     sIsActive = true;
     sendState(IPC_USB_STATE_WAITING);
     if (sIsInitialized)
@@ -188,11 +235,21 @@ void usbStorage_update()
 
     if (!sIsActive)
         return;
-    bool isMounted = tud_mounted() && !tud_suspended();
+    u32 written = sData->writtenBlocks;
+    sQuietFrames = written == sLastWritten ? sQuietFrames + 1 : 0;
+    sLastWritten = written;
+
+    bool isMounted = sIsMounted && !sIsSuspended;
     sWasMounted |= isMounted;
-    u32 state = sIsEjected ? IPC_USB_STATE_EJECTED :
-        isMounted ? IPC_USB_STATE_CONNECTED :
-        sWasMounted ? IPC_USB_STATE_GONE : IPC_USB_STATE_WAITING;
+    u32 state = sSentState;
+    if (sIsEjected)
+        state = IPC_USB_STATE_EJECTED;
+    else if (isMounted)
+        state = IPC_USB_STATE_CONNECTED;
+    else if (!sWasMounted)
+        state = IPC_USB_STATE_WAITING;
+    else if (sSentState == IPC_USB_STATE_CONNECTED || sSentState == IPC_USB_STATE_WAITING)
+        state = isEverythingWritten() ? IPC_USB_STATE_EJECTED : IPC_USB_STATE_GONE;
     if (state != sSentState)
         sendState(state);
 }
@@ -202,11 +259,34 @@ bool usbStorage_isActive()
     return sIsActive;
 }
 
+void usbStorage_shutDown()
+{
+    if (sIsInitialized)
+        dcd_deinit(0);
+}
+
 // ---------------- what TinyUSB calls for the PC ----------------
 
 void tud_mount_cb()
 {
     sIsEjected = false;
+    sIsSuspended = false;
+    sIsMounted = true;
+}
+
+void tud_umount_cb()
+{
+    sIsMounted = false;
+}
+
+void tud_suspend_cb(bool isWakeupAllowed)
+{
+    sIsSuspended = true;
+}
+
+void tud_resume_cb()
+{
+    sIsSuspended = false;
 }
 
 void tud_msc_inquiry_cb(uint8_t lun, uint8_t vendorId[8], uint8_t productId[16], uint8_t productRevision[4])
@@ -273,6 +353,9 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t block, uint32_t offset, uint8_t
 
 int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const command[16], void* buffer, uint16_t size)
 {
+    // SYNCHRONIZE CACHE: nothing is kept back here
+    if (command[0] == 0x35)
+        return 0;
     // everything else a drive needs is answered by TinyUSB
     tud_msc_set_sense(lun, SCSI_SENSE_ILLEGAL_REQUEST, 0x20, 0x00);
     return -1;

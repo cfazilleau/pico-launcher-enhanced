@@ -717,6 +717,15 @@ void JsonGameDataService::SavePendingAsync(TaskQueueBase* ioTaskQueue)
         SaveAsync(ioTaskQueue);
 }
 
+void JsonGameDataService::Reload()
+{
+    DropLoadedData();
+    _loadFailed = false;
+    _savePending = false;
+    _version++;
+    Load();
+}
+
 void JsonGameDataService::Load()
 {
     // A previous run may have died partway through the swap in SaveAsync. If it

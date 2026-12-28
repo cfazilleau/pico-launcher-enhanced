@@ -11,7 +11,7 @@ enum class DsText
     UsbTip1, UsbTip2, UsbTipCable1, UsbTipCable2, UsbTipEjected1, UsbTipEjected2, UsbTipGone1, UsbTipGone2,
     UsbTipError1, UsbTipError2,
     UsbTopSpeed, UsbGraphTime, UsbSpeed, UsbSpeedUnit, UsbToCard, UsbToPc, UsbTime, UsbFree,
-    UsbStop1, UsbStop2, UsbStop3, UsbStopWriting1, UsbStopWriting2, TurnOffHint,
+    UsbStop1, UsbStop2, UsbStop3, UsbStopWriting1, UsbStopWriting2,
     Off, On, BackHint, ChangeHint, SelectHint, EraseHint, InputHint, Rename, RenameSave, Move, Delete, NewFolder, File,
     Favorite, NotFavorite, Completed, NotCompleted, Cheats, CheatsOffHint, MoveTo, MoveHereHint, SdCard,
     MainSave, Save, NewSave, NewSaveInfo, CheatsOn1, CheatsOn, LastUsed, NeverPlayed, EmptyFolder, Game,

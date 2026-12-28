@@ -33,6 +33,7 @@ public:
     u32 GetVersion() const override { return _version; }
     void SaveAsync(TaskQueueBase* ioTaskQueue) override;
     void SavePendingAsync(TaskQueueBase* ioTaskQueue) override;
+    void Reload() override;
 
 private:
     /// @brief The saves of one game. Kept out of GameDataEntry because few games

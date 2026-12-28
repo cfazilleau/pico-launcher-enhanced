@@ -9,3 +9,6 @@ void usbStorage_update();
 
 /// @brief Whether a PC can be using the SD card.
 bool usbStorage_isActive();
+
+/// @brief Turns the USB port off for good, before something else is started.
+void usbStorage_shutDown();

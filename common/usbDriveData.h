@@ -4,6 +4,8 @@
 ///        the uncached mirror. The ARM9 fills in the upper part, then only the ARM7 writes.
 struct usb_drive_data_t
 {
+    /// @brief The first block of the file system.
+    u32 volumeStart;
     /// @brief The first block of the FAT, and its size. With a size of 0 nothing follows
     ///        the free clusters.
     u32 fatStart;

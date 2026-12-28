@@ -1,11 +1,14 @@
 #include "common.h"
 #include <string.h>
 #include <nds/disc_io.h>
+#include <libtwl/rtos/rtosMutex.h>
 #include "DldiIpcService.h"
 
 extern FN_MEDIUM_STARTUP _DLDI_startup_ptr;
 extern FN_MEDIUM_READSECTORS _DLDI_readSectors_ptr;
 extern FN_MEDIUM_WRITESECTORS _DLDI_writeSectors_ptr;
+/// Once the USB port was in use, its thread sends commands to the card as well.
+extern rtos_mutex_t gCardMutex;
 
 void DldiIpcService::HandleMessage(u32 data)
 {
@@ -35,12 +38,16 @@ void DldiIpcService::SetupDldi(const dldi_ipc_cmd_t* cmd) const
 
 void DldiIpcService::ReadSectors(const dldi_ipc_cmd_t* cmd) const
 {
+    rtos_lockMutex(&gCardMutex);
     _DLDI_readSectors_ptr(cmd->sector, cmd->count, cmd->buffer);
+    rtos_unlockMutex(&gCardMutex);
     SendResponseMessage(0);
 }
 
 void DldiIpcService::WriteSectors(const dldi_ipc_cmd_t* cmd) const
 {
+    rtos_lockMutex(&gCardMutex);
     _DLDI_writeSectors_ptr(cmd->sector, cmd->count, cmd->buffer);
+    rtos_unlockMutex(&gCardMutex);
     SendResponseMessage(0);
 }

@@ -135,6 +135,13 @@ void DsMenuProcess::Run()
     _tileCache.Clear();
     _ioTaskQueue.StopThread();
     SystemGraphics::Unload();
+    if (_usbWasConnected)
+    {
+        // for the launcher that starts over after this
+        _library.reset();
+        _appSettingsService.Reload();
+        _gameDataService.Reload();
+    }
 
     gProcessManager.SetupDefaultVBlankHandler();
     sShownFadeTable = nullptr;
@@ -399,6 +406,8 @@ void DsMenuProcess::OpenPage(Page page)
     _page = page;
     _item = 0;
     _itemScroll = 0;
+    // a pen that is still down belongs to the old page
+    _touching = false;
     // the old page stays until it has faded to white
     _pageOpening = true;
 }
@@ -492,13 +501,15 @@ void DsMenuProcess::UpdateTouch()
         _swiped = false;
         _touchStart = point;
         _touchPoint = point;
-        _touchScroll = _savesOpen ? _savesScroll : _scroll;
+        _touchScroll = _page != Page::Home ? _itemScroll : _savesOpen ? _savesScroll : _scroll;
     }
     else if (_touching && _inputRepeater.GetCurrentTouchPoint(point))
     {
         _touchPoint = point;
         if (_page == Page::Home && !_popupOpen)
             HandleDrag();
+        else if (!_popupOpen)
+            HandlePageDrag();
     }
     else if (_touching && !_inputRepeater.Current(InputKey::Touch))
     {
@@ -509,7 +520,8 @@ void DsMenuProcess::UpdateTouch()
         }
         else if (_page != Page::Home)
         {
-            HandlePageTap(_touchStart);
+            if (!_dragged)
+                HandlePageTap(_touchStart);
         }
         else if (_dragged)
         {

@@ -371,6 +371,7 @@ static bool performExit(ExitMode exitMode)
         }
         case ExitMode::PicoLoader:
         {
+            usbStorage_shutDown();
             pload_start();
             break;
         }

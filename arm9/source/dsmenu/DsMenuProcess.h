@@ -203,7 +203,7 @@ private:
     /// @brief The KB of each second, the newest last. Below 0 is what went to the PC.
     s16 _usbHistory[USB_HISTORY_LENGTH];
     int _usbSpeed = 0;
-    /// @brief The PC may have changed the card, so the launcher can't go on with it.
+    /// @brief The PC may have changed the card, so the launcher has to start over.
     bool _usbWasConnected = false;
     bool _settingsChanged = false;
     bool _hiddenFilesChanged = false;
@@ -362,6 +362,7 @@ private:
     // DsMenuPages.cpp
     void UpdatePage();
     void HandlePageKeys();
+    void HandlePageDrag();
     void HandlePageTap(const Point& point);
     void DrawPage();
     void DrawTitle(const char* title, const char* hint1, const char* hint2);

@@ -55,6 +55,7 @@ void DsMenuProcess::OpenUsbDrive()
         if (f_getfree("", &freeClusters, &fileSystem) == FR_OK &&
             (fileSystem->fs_type == FS_FAT32 || fileSystem->fs_type == FS_FAT16))
         {
+            _usbData.volumeStart = fileSystem->volbase;
             _usbData.fatStart = fileSystem->fatbase;
             _usbData.fatBlocks = fileSystem->fsize;
             _usbData.fatEntries = fileSystem->n_fatent;
@@ -112,8 +113,15 @@ void DsMenuProcess::UpdateUsbDrive()
         return;
     if (_usbWasConnected)
     {
+        // the PC may have changed anything, so everything is read again from the beginning
         OpenPage(Page::Working);
-        power_turnOff();
+        if (f_mount(&gFatFs, "fat:", 1) != FR_OK)
+        {
+            power_turnOff();
+            return;
+        }
+        _ioTaskQueue.StartThread(1, _ioTaskThreadStack, sizeof(_ioTaskThreadStack));
+        gProcessManager.Goto<DsMenuProcess>();
         return;
     }
     // no PC was there, so the card is as it was
@@ -225,7 +233,7 @@ static void drawBox(Canvas& canvas, int x, int y, int width, int height)
 
 void DsMenuProcess::DrawUsbDrive()
 {
-    DrawTitle(GetDsText(DsText::UsbDrive), GetDsText(_usbWasConnected ? DsText::TurnOffHint : DsText::BackHint), "");
+    DrawTitle(GetDsText(DsText::UsbDrive), GetDsText(DsText::BackHint), "");
 
     DsText title = DsText::UsbWaiting, info = DsText::UsbWaitingInfo;
     u32 infoColor = DsMenuArt::INK_DIM;

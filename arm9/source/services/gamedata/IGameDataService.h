@@ -118,6 +118,10 @@ public:
     ///        written. Called every frame, and before the launcher exits.
     virtual void SavePendingAsync(TaskQueueBase* ioTaskQueue) = 0;
 
+    /// @brief Reads the file again, after something else had the card. Not while a save is
+    ///        being written.
+    virtual void Reload() = 0;
+
     /// @brief The highest save slot. One digit after .sav, so the save names
     ///        stay .sav1 to .sav9.
     static constexpr u32 kMaxSaveSlot = 9;

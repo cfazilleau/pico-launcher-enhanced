@@ -18,9 +18,10 @@
 #define IPC_USB_STATE_WAITING   1
 // A PC has the card.
 #define IPC_USB_STATE_CONNECTED 2
-// The PC had it, and was unplugged or went to sleep without ejecting it.
+// The PC had it, and went away in the middle of something.
 #define IPC_USB_STATE_GONE      3
 #define IPC_USB_STATE_ERROR     4
+// The PC is done with it: ejected, or gone with everything written.
 #define IPC_USB_STATE_EJECTED   5
 
 // On IPC_CHANNEL_PMIC the ARM9 sends a backlight level (0..3), or this bit

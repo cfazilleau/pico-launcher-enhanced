@@ -21,7 +21,7 @@ The top screen has the status bar, the clock and the calendar. The touch screen 
 | L / R | Previous or next initial |
 | START | Settings |
 
-On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, drag to the left on a game for its saves or on a folder to open it, and drag to the right to leave the folder.
+On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, also in the settings, the cheats and the list of folders, drag to the left on a game for its saves or on a folder to open it, and drag to the right to leave the folder.
 
 With folders on, a folder slides in from the right and out again, and the list shows one folder at a time, below the last game and the two tiles. The launcher starts in the folder that was open last.
 
@@ -75,11 +75,11 @@ Themes, background music, statistics and the filters were part of the browser an
 ## Connect to a PC
 With a DSpico, the last line of the settings shows the SD card to a PC as a USB drive. Plug a cable into the DSpico's USB port and the card turns up like any memory stick. It is USB full speed, so at most about 1 MB per second: fine for a few games, slow for a whole card.
 
-The launcher saves everything first and stays off the card from then on, because two sides that write to it would destroy its files. Eject the drive on the PC when you are done, then press B to turn the console off. It has to be turned on again, since the launcher doesn't know what the PC changed. As long as no PC has connected, B just goes back. Closing the lid doesn't put the console to sleep meanwhile.
+The launcher saves everything first and stays off the card from then on, because two sides that write to it would destroy its files. Eject the drive on the PC when you are done, then press B. The launcher starts over and reads the card again, since it doesn't know what the PC changed. As long as no PC has connected, B just goes back. Closing the lid doesn't put the console to sleep meanwhile.
 
-The page shows what the PC does with the card: whether it writes or reads, the speed with a bar for each of the last 47 seconds, how much went each way, the time connected and the free space. It can't show file names or how much is left, since a PC only asks for blocks of the card. The free space is read before the PC gets the card and then follows what the PC writes to the FAT, so it can be a few seconds behind. "You can unplug it" only shows after an eject.
+The page shows what the PC does with the card: whether it writes or reads, the speed with a bar for each of the last 47 seconds, how much went each way, the time connected and the free space. It can't show file names or how much is left, since a PC only asks for blocks of the card. The free space is read before the PC gets the card and then follows what the PC writes to the FAT, so it can be a few seconds behind. "Safe to unplug" shows after an eject, and also when the PC goes away with everything written: "Safely remove" in the taskbar of Windows tells the drive nothing, so the launcher checks the mark that Windows and Linux keep on the card while they write. If that mark is still there, or a card that had it before was written to in the last second, it says that the PC was still writing.
 
-The DSpico's firmware has a known fault that can make it crash when USB is used again after a reset. Unplugging the cable before turning the console on again avoids it.
+The DSpico's firmware has a known fault that can make it crash when USB is used again after a reset. Going back to the launcher doesn't reset the console. After turning it off and on, unplug the cable first.
 
 ## The pictures, letters and sounds
 The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps.
