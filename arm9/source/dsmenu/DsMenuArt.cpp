@@ -31,6 +31,26 @@ void DsMenuArt::Frame(Canvas& canvas, int x, int y, int width, int height, u32 t
     canvas.Box(x + 2, y + 2, width - 4, height - 4, 0xFBFCFE);
 }
 
+/// The color of the bars gets lighter in seven steps, with every other pixel of the next
+/// one in between. The dark side is next to the black line.
+static void drawBar(Canvas& canvas, bool isTop, const DsMenuColors& colors)
+{
+    // twice the step, odd for half and half
+    static const u8 steps[23] = { 0, 0, 0, 2, 2, 2, 4, 4, 5, 5, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11 };
+    canvas.Fill(0, isTop ? 23 : 168, 256, 1, 0x101010);
+    for (int i = 0; i < 23; i++)
+    {
+        int y = isTop ? 22 - i : 169 + i;
+        canvas.Fill(0, y, 256, 1, Canvas::Mix(colors.dark, 0xFFFFFF, steps[i] / 2 * 11, 100));
+        if (steps[i] & 1)
+        {
+            u32 next = Canvas::Mix(colors.dark, 0xFFFFFF, (steps[i] / 2 + 1) * 11, 100);
+            for (int x = y & 1; x < 256; x += 2)
+                canvas.Pixel(x, y, next);
+        }
+    }
+}
+
 void DsMenuArt::TopBar(Canvas& canvas, const DsMenuColors& colors)
 {
     if (SystemGraphics::IsLoaded())
@@ -39,23 +59,22 @@ void DsMenuArt::TopBar(Canvas& canvas, const DsMenuColors& colors)
         SystemGraphics::Draw(canvas, 0, -8, SystemPicture::TopBar);
         return;
     }
-    canvas.Gradient(0, 0, 256, 23, colors.light, colors.dark);
-    canvas.Fill(0, 23, 256, 1, LINE);
+    drawBar(canvas, true, colors);
 }
 
-/// The menu has the letters of the buttons in a dark circle among its own characters.
+/// The button that \p text starts with is a letter in a dark circle, as in "B Back".
 static void barButton(Canvas& canvas, int x, const char* text)
 {
-    char label[48];
+    const char* letters = "ABXY";
+    const char* letter = text[1] == ' ' ? strchr(letters, text[0]) : nullptr;
     if (SystemGraphics::IsLoaded())
     {
         SystemGraphics::Draw(canvas, x, 169, SystemPicture::Button);
-        const char* letters = "ABXY";
-        const char* letter = text[1] == ' ' ? strchr(letters, text[0]) : nullptr;
+        char label[48];
         label[0] = 0;
         if (letter)
         {
-            // U+E000 to U+E003 in UTF-8
+            // the menu has these among its own characters, U+E000 to U+E003 in UTF-8
             strcpy(label, "\xEE\x80\x80");
             label[2] += letter - letters;
             text++;
@@ -64,8 +83,25 @@ static void barButton(Canvas& canvas, int x, const char* text)
         canvas.TextCentered(x + 40, 177, label, 0x484018);
         return;
     }
-    DsMenuArt::Frame(canvas, x, 171, 80, 18);
-    canvas.TextCentered(x + 40, 177, text, DsMenuArt::INK);
+
+    canvas.Fill(x + 1, 172, 78, 18, 0x484848);
+    canvas.Fill(x, 173, 80, 16, 0x484848);
+    canvas.Fill(x + 1, 173, 78, 16, 0xF8F8F8);
+    canvas.Gradient(x + 2, 174, 76, 14, 0xB0B0B0, 0xE0E0E0);
+    canvas.Gradient(x + 3, 175, 74, 13, 0xC0C0C0, 0xF8F8F8);
+    if (!letter)
+    {
+        canvas.TextCentered(x + 40, 177, text, 0x484018);
+        return;
+    }
+    text += 2;
+    int left = x + 40 - (Canvas::MeasureText(text) + 12) / 2;
+    canvas.Fill(left + 2, 176, 5, 9, 0x484018);
+    canvas.Fill(left + 1, 177, 7, 7, 0x484018);
+    canvas.Fill(left, 178, 9, 5, 0x484018);
+    const char circled[2] = { *letter, 0 };
+    canvas.Text(left + 2, 177, circled, 0xE0E0E0);
+    canvas.Text(left + 12, 177, text, 0x484018);
 }
 
 void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2)
@@ -76,8 +112,7 @@ void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char
     }
     else
     {
-        canvas.Fill(0, 168, 256, 1, LINE);
-        canvas.Gradient(0, 169, 256, 23, colors.dark, colors.light);
+        drawBar(canvas, false, colors);
     }
     barButton(canvas, 31, text1);
     if (text2[0])
