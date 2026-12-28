@@ -16,51 +16,6 @@
 /// one more letter for the extension.
 #define MAX_MOVED_PATH  (255 - 7)
 
-static const char* const sKeys[2][4] =
-{
-    { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-_." },
-    { "éèêëàâäáãå", "îïíôöóõœøæ", "ùûüúçñÿß&+", "()[]{}!,;=" }
-};
-
-/// The keys below those: shift, space, backspace, OK.
-struct WideKey
-{
-    int x;
-    int width;
-    /// The column above it, and the last column that leads to it.
-    int column;
-    int lastColumn;
-};
-static const WideKey sWideKeys[4] = { { 16, 44, 0, 1 }, { 62, 88, 3, 5 }, { 152, 43, 7, 7 }, { 197, 43, 8, 9 } };
-
-/// Copies the letter at a place in UTF-8 text.
-static void getLetter(const char* text, int index, char* letter)
-{
-    while (index > 0)
-    {
-        text++;
-        if ((*text & 0xC0) != 0x80)
-            index--;
-    }
-    int length = 0;
-    do
-        letter[length++] = *text++;
-    while ((*text & 0xC0) == 0x80 && length < 4);
-    letter[length] = 0;
-}
-
-static void makeUpper(char* letter)
-{
-    if (letter[0] >= 'a' && letter[0] <= 'z')
-        letter[0] -= 'a' - 'A';
-    else if (letter[0] == 0xC3 && letter[1] == 0xBF)
-        strcpy(letter, "Ÿ");
-    else if (letter[0] == 0xC3 && letter[1] >= 0xA0)
-        letter[1] -= 0x20;
-    else if (strcmp(letter, "œ") == 0)
-        strcpy(letter, "Œ");
-}
-
 void DsMenuProcess::BackToHome()
 {
     OpenPage(Page::Home);
@@ -75,6 +30,8 @@ void DsMenuProcess::UpdatePage()
         _cheatCategories[0] = _cheats.get();
         _pageChanged = true;
     }
+    if (_page == Page::Keyboard)
+        UpdateHeldKey();
     if (_pageChanged)
     {
         _pageChanged = false;
@@ -85,8 +42,10 @@ void DsMenuProcess::UpdatePage()
     {
         _inputChanged = false;
         DrawInput();
+        DrawKeys();
     }
-    if (_page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
+    // the keyboard has its own selector
+    if (_page != Page::Keyboard && _page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
     {
         Rect rect = GetPageSelection();
         if (_pageFade == 16)
@@ -185,12 +144,6 @@ DsMenuProcess::Rect DsMenuProcess::GetPageSelection() const
             return { 14 + _item / 3 * 114, 78 + _item % 3 * 30, 114, 26 };
         case Page::Question:
             return { 39 + _item * 96, 121, 82, 32 };
-        case Page::Keyboard:
-        {
-            if (_keyRow < 4)
-                return { 15 + _item * 112 / 5, 51 + _keyRow * 23, 23, 23 };
-            return { sWideKeys[_item].x - 1, 143, sWideKeys[_item].width + 2, 26 };
-        }
         default:
             return { 14, 23 + (_item - _itemScroll) * 24, 228, 26 };
     }
@@ -326,7 +279,9 @@ void DsMenuProcess::HandlePageTap(const Point& point)
     if (y >= FOOTER_Y)
     {
         // the two hints are buttons
-        if (x < 128)
+        if (_page == Page::Keyboard && x < 128)
+            EraseLetter();
+        else if (x < 128)
             GoBack();
         else if (_page == Page::Settings)
             ChangeSetting(1);
@@ -335,7 +290,7 @@ void DsMenuProcess::HandlePageTap(const Point& point)
         else if (_page == Page::Move)
             MoveToFolder();
         else if (_page == Page::Keyboard)
-            FinishKeyboard();
+            PressKey(_item);
         else if (_page == Page::Cheats)
             TurnCheatsOff();
         else if (_page == Page::Question)
@@ -391,28 +346,8 @@ void DsMenuProcess::HandlePageTap(const Point& point)
             break;
         }
         case Page::Keyboard:
-        {
-            if (y >= 143 && y < 169)
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    if (isIn(x, y, sWideKeys[i].x, 143, sWideKeys[i].width + 2, 26))
-                    {
-                        _keyRow = 4;
-                        _item = i;
-                        TypeKey();
-                        return;
-                    }
-                }
-            }
-            else if (y >= 51 && y < 143 && x >= 15 && x < 240)
-            {
-                _keyRow = (y - 51) / 23;
-                _item = std::min((x - 15) * 5 / 112, 9);
-                TypeKey();
-            }
+            HandleKeyboardTap();
             break;
-        }
         default:
             break;
     }
@@ -724,232 +659,6 @@ void DsMenuProcess::MoveToFolder()
         }
     }
     StartRename(Operation::Move, folder, _library->GetName(_target));
-}
-
-// ---------------- keyboard ----------------
-
-void DsMenuProcess::OpenKeyboard(Operation operation)
-{
-    _operationToName = operation;
-    _input[0] = 0;
-    if (operation == Operation::Rename)
-    {
-        StringUtil::Copy(_input, _library->GetName(_target), sizeof(_input));
-        char* extension = _library->GetEntry(_target).isFolder ? nullptr : strrchr(_input, '.');
-        if (extension)
-            *extension = 0;
-    }
-    _shift = false;
-    _accents = false;
-    OpenPage(Page::Keyboard);
-    _keyRow = 1;
-}
-
-/// The part of the name that stays, "" for a folder.
-const char* DsMenuProcess::GetInputExtension() const
-{
-    if (_operationToName != Operation::Rename || _library->GetEntry(_target).isFolder)
-        return "";
-    const char* extension = strrchr(_library->GetName(_target), '.');
-    return extension ? extension : "";
-}
-
-void DsMenuProcess::DrawInput()
-{
-    _canvas.Fill(16, 26, 224, 20, 0xFFFFFF);
-    _canvas.Box(16, 26, 224, 20, DsMenuArt::LINE);
-    // the end of the name is what is typed at
-    const char* text = _input;
-    const char* extension = GetInputExtension();
-    int extensionWidth = Canvas::MeasureText(extension);
-    while (Canvas::MeasureText(text) + extensionWidth > 206)
-    {
-        text++;
-        while ((*text & 0xC0) == 0x80)
-            text++;
-    }
-    int width = Canvas::MeasureText(text);
-    _canvas.Text(22, 33, text, DsMenuArt::INK);
-    _canvas.Fill(22 + width, 30, 1, 12, _colors.dark);
-    _canvas.Text(24 + width, 33, extension, DsMenuArt::INK_FAINT);
-}
-
-void DsMenuProcess::DrawKeyboard()
-{
-    DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename : DsText::NewFolder),
-        GetDsText(DsText::BackHint), GetDsText(DsText::OkHint));
-    DrawInput();
-
-    const char* const* keys = sKeys[_accents ? 1 : 0];
-    for (int row = 0; row < 4; row++)
-    {
-        for (int column = 0; column < 10; column++)
-        {
-            int x = 16 + column * 112 / 5, y = 52 + row * 23;
-            _canvas.Box(x, y, 21, 21, 0x888888);
-            _canvas.Gradient(x + 1, y + 1, 19, 19, 0xF8F8F8, 0xD0D0D0);
-            char letter[8];
-            getLetter(keys[row], column, letter);
-            if (_shift)
-                makeUpper(letter);
-            _canvas.TextCentered(x + 11, y + 7, letter, DsMenuArt::INK);
-        }
-    }
-    const char* names[4] = { GetDsText(DsText::Shift), GetDsText(DsText::Space), nullptr, "OK" };
-    for (int i = 0; i < 4; i++)
-    {
-        const WideKey& key = sWideKeys[i];
-        _canvas.Box(key.x, 144, key.width, 24, 0x606060);
-        _canvas.Gradient(key.x + 1, 145, key.width - 2, 22, 0xF0F0F0, 0xC0C0C0);
-        if (names[i])
-            _canvas.TextCentered(key.x + key.width / 2, 153, names[i], i == 0 && _shift ? _colors.dark : DsMenuArt::INK);
-        else
-            DsMenuArt::Backspace(_canvas, key.x + 14, 152);
-    }
-}
-
-void DsMenuProcess::HandleKeyboardKeys()
-{
-    int oldRow = _keyRow, oldItem = _item;
-    int count = _keyRow < 4 ? 10 : 4;
-    if (_inputRepeater.Triggered(InputKey::DpadLeft))
-        _item = (_item + count - 1) % count;
-    else if (_inputRepeater.Triggered(InputKey::DpadRight))
-        _item = (_item + 1) % count;
-    else if (_inputRepeater.Triggered(InputKey::DpadUp))
-        _keyRow = (_keyRow + 4) % 5;
-    else if (_inputRepeater.Triggered(InputKey::DpadDown))
-        _keyRow = (_keyRow + 1) % 5;
-    else if (_inputRepeater.Triggered(InputKey::A))
-        TypeKey();
-    else if (_inputRepeater.Triggered(InputKey::X))
-        EraseLetter();
-    else if (_inputRepeater.Triggered(InputKey::Y))
-    {
-        _shift = !_shift;
-        _pageChanged = true;
-    }
-    else if (_inputRepeater.Triggered(InputKey::Select))
-    {
-        _accents = !_accents;
-        _pageChanged = true;
-    }
-    else if (_inputRepeater.Triggered(InputKey::Start))
-        FinishKeyboard();
-    else if (_inputRepeater.Triggered(InputKey::B))
-        GoBack();
-    if (_page != Page::Keyboard)
-        return;
-
-    if (oldRow < 4 && _keyRow == 4)
-    {
-        // the wide key below this one
-        int item = 0;
-        while (item < 3 && sWideKeys[item].lastColumn < _item && !(item == 1 && _item == 6))
-            item++;
-        _item = item;
-    }
-    else if (oldRow == 4 && _keyRow < 4)
-    {
-        _item = sWideKeys[_item].column;
-    }
-    if (_keyRow != oldRow || _item != oldItem)
-        PlaySound(DsMenuSound::Move);
-}
-
-void DsMenuProcess::TypeKey()
-{
-    if (_keyRow < 4)
-    {
-        char letter[8];
-        getLetter(sKeys[_accents ? 1 : 0][_keyRow], _item, letter);
-        if (_shift)
-            makeUpper(letter);
-        Type(letter);
-        // the letters on the keys change with it
-        _pageChanged |= _shift;
-        _shift = false;
-    }
-    else if (_item == 0)
-    {
-        _shift = !_shift;
-        _pageChanged = true;
-    }
-    else if (_item == 1)
-    {
-        Type(" ");
-    }
-    else if (_item == 2)
-    {
-        EraseLetter();
-    }
-    else
-    {
-        FinishKeyboard();
-    }
-}
-
-void DsMenuProcess::Type(const char* letter)
-{
-    _inputChanged = true;
-    if (strlen(_input) + strlen(letter) + strlen(GetInputExtension()) >= sizeof(_input))
-    {
-        PlaySound(DsMenuSound::Refuse);
-        return;
-    }
-    strcat(_input, letter);
-    PlaySound(DsMenuSound::Type);
-}
-
-void DsMenuProcess::EraseLetter()
-{
-    int length = strlen(_input);
-    if (length == 0)
-    {
-        PlaySound(DsMenuSound::Refuse);
-        return;
-    }
-    length--;
-    while (length > 0 && (_input[length] & 0xC0) == 0x80)
-        length--;
-    _input[length] = 0;
-    _inputChanged = true;
-    PlaySound(DsMenuSound::Type);
-}
-
-void DsMenuProcess::FinishKeyboard()
-{
-    // spaces around a name are never meant
-    int length = strlen(_input);
-    while (length > 0 && _input[length - 1] == ' ')
-        _input[--length] = 0;
-    int spaces = strspn(_input, " ");
-    memmove(_input, _input + spaces, length - spaces + 1);
-    _pageChanged = true;
-    if (_input[0] == 0)
-    {
-        PlaySound(DsMenuSound::Refuse);
-        return;
-    }
-
-    char name[INPUT_LENGTH];
-    strcpy(name, _input);
-    strcat(name, GetInputExtension());
-    bool isFolder = _operationToName == Operation::NewFolder || _library->GetEntry(_target).isFolder;
-    DsText error;
-    if (!FileOperations::IsAllowedName(name, isFolder, error))
-    {
-        PlaySound(DsMenuSound::Refuse);
-        Say(error);
-        return;
-    }
-    if (_operationToName == Operation::Rename && strcmp(name, _library->GetName(_target)) == 0)
-    {
-        BackToHome();
-        return;
-    }
-    u32 folder = _target != GameLibrary::NO_ENTRY ? _library->GetEntry(_target).folder : _folder;
-    StartRename(_operationToName, folder, name);
 }
 
 // ---------------- changing files ----------------

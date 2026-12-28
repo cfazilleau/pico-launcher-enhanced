@@ -170,20 +170,29 @@ void Canvas::Gradient(int x, int y, int width, int height, u32 topColor, u32 bot
     }
 }
 
-/// The letter the console's own menu has, or the drawn one.
-static void findLetter(u32 character, bool isSmall, SystemGraphics::Letter& letter)
+/// The letter the console's own menu has, or the drawn one. Gives a question mark and
+/// \c false when neither has it.
+static bool findLetter(u32 character, bool isSmall, SystemGraphics::Letter& letter)
 {
     if (SystemGraphics::FindLetter(character, isSmall, letter))
-        return;
+        return true;
     const DsMenuGlyph* end = gDsMenuGlyphs + gDsMenuGlyphCount;
     const DsMenuGlyph* glyph = std::lower_bound(gDsMenuGlyphs, end, character,
         [] (const DsMenuGlyph& glyph, u32 value) { return glyph.character < value; });
-    if (glyph == end || glyph->character != character)
+    bool isFound = glyph != end && glyph->character == character;
+    if (!isFound)
         glyph = &gDsMenuGlyphs['?' - ' '];
     letter.advance = glyph->advance;
     letter.above = 4;
     letter.height = 13;
     memcpy(letter.rows, glyph->rows, sizeof(letter.rows));
+    return isFound;
+}
+
+bool Canvas::HasLetter(const char* text)
+{
+    SystemGraphics::Letter letter;
+    return findLetter(nextCharacter(text), false, letter);
 }
 
 void Canvas::Text(int x, int y, const char* text, u32 color)

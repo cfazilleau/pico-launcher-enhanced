@@ -32,7 +32,8 @@ namespace DsMenuArt
     /// @brief The blue bar under a page, from line 168 on, with one or two buttons on it.
     /// @param text1 "B Back": a letter of a button, a space and what it does.
     /// @param text2 The one on the right, "" for none.
-    void BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2);
+    void BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2,
+        u32 textColor = 0x484018);
     /// @brief The background of the status bar, 16 high.
     void StatusBar(Canvas& canvas, const DsMenuColors& colors);
     /// @brief The wide tile at the bottom of the top screen, 256x48.
@@ -70,7 +71,9 @@ namespace DsMenuArt
     void Battery(Canvas& canvas, int x, int y, bool isLow);
     /// @brief A 4x7 triangle.
     void Arrow(Canvas& canvas, int x, int y, bool right, u32 color);
-    void Backspace(Canvas& canvas, int x, int y);
+    void Backspace(Canvas& canvas, int x, int y, u32 color);
+    /// @brief One of the buttons left of the keyboard, 17x16.
+    void KeyboardTab(Canvas& canvas, int x, int y, int tab, bool isSelected, const DsMenuColors& colors);
     /// @brief One corner of the selector, in a 16x16 square. The others are mirrored.
     void SelectorCorner(Canvas& canvas, int x, int y, const DsMenuColors& colors);
 }

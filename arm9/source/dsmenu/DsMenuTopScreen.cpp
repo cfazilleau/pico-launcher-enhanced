@@ -196,17 +196,17 @@ void DsMenuTopScreen::SetColors(const DsMenuColors& colors)
     _drawn = false;
 }
 
-void DsMenuTopScreen::Update()
+bool DsMenuTopScreen::Update()
 {
     // asking the clock takes the ARM7 some time, and half a second is close enough
-    bool timeChanged = false;
+    bool timeChanged = false, isNewSecond = false;
     if (_framesToClock-- == 0)
     {
         _framesToClock = 29;
         rtc_datetime_t dateTime;
         rtc_readDateTime(&dateTime);
         int second = fromBcd(dateTime.time.second);
-        timeChanged = second != _second;
+        timeChanged = isNewSecond = second != _second;
         _second = second;
         int minute = fromBcd(dateTime.time.minute);
         if (minute != _minute)
@@ -242,6 +242,7 @@ void DsMenuTopScreen::Update()
         DrawClock();
     }
     UpdatePreview();
+    return isNewSecond;
 }
 
 void DsMenuTopScreen::VBlank()

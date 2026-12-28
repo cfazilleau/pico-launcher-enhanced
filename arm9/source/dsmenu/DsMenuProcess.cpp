@@ -420,7 +420,8 @@ void DsMenuProcess::Update()
         _shownPage = _page;
     }
     UpdatePreview();
-    _topScreen.Update();
+    if (_topScreen.Update())
+        PlaySound(DsMenuSound::Tick);
 }
 
 void DsMenuProcess::UpdateTouch()

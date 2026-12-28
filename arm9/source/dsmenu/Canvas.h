@@ -45,6 +45,8 @@ public:
     void Text(int x, int y, const char* text, u32 color);
     void TextCentered(int x, int y, const char* text, u32 color);
     void TextRight(int x, int y, const char* text, u32 color);
+    /// @brief Whether there is a picture of the first letter of \p text.
+    static bool HasLetter(const char* text);
     static int MeasureText(const char* text, bool smallText = false);
     /// @brief Shortens \p text in place, with "..." at the end, until it is at most
     ///        \p maxWidth pixels wide.

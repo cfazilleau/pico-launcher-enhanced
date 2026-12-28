@@ -51,6 +51,17 @@ private:
         int x, y, width, height;
     };
 
+    enum class KeyType : u8 { Letter, Space, Erase, Caps, Shift, Cancel, Confirm };
+
+    /// @brief A key of the keyboard.
+    struct Key
+    {
+        KeyType type;
+        u8 x, y, width, height;
+        /// @brief Starts with the letter to type, and goes on with those of the next keys.
+        const char* text;
+    };
+
     struct DrawnRow
     {
         int row;
@@ -64,6 +75,7 @@ private:
     static constexpr int SAVES_X = 240;
     static constexpr int LIST_ROWS = 6;
     static constexpr u32 INPUT_LENGTH = 256;
+    static constexpr int MAX_KEYS = 64;
     static constexpr int MAX_CHEAT_LEVELS = 4;
 
     IAppSettingsService& _appSettingsService;
@@ -141,12 +153,19 @@ private:
     u32 _target = GameLibrary::NO_ENTRY;
     int _item = 0;
     int _itemScroll = 0;
-    int _keyRow = 0;
     bool _pageChanged = true;
-    /// @brief Whether only the text on the keyboard page has to be drawn again.
+    /// @brief Whether the text and the keys on the keyboard page have to be drawn again.
     bool _inputChanged = false;
+    /// @brief The keys there are now. _item is the selected one.
+    Key _keys[MAX_KEYS];
+    int _keyCount = 0;
+    /// @brief Which page of keys: letters, letters with accents, or signs.
+    int _keyTab = 0;
     bool _shift = false;
-    bool _accents = false;
+    bool _caps = false;
+    /// @brief The key below the stylus, -1 for none, and for how many frames.
+    int _heldKey = -1;
+    int _heldFrames = 0;
     char _input[INPUT_LENGTH];
     Question _question = Question::PowerOff;
     bool _settingsChanged = false;
@@ -314,11 +333,22 @@ private:
     void DrawMove();
     void MoveToFolder();
     void OpenKeyboard(Operation operation);
+    void AddKey(KeyType type, int x, int y, int width, const char* text);
+    void LayOutKeys();
+    int FindKey(const Point& point) const;
+    int FindKeyInNextRow(int direction) const;
+    int FindKeyInRow(int direction) const;
     void DrawInput();
+    void DrawKeySelector(const Key& key);
+    void DrawKeys();
+    void DrawKeyboardButton(const Key& key, bool isOn);
     void DrawKeyboard();
     const char* GetInputExtension() const;
     void HandleKeyboardKeys();
-    void TypeKey();
+    void UpdateHeldKey();
+    void HandleKeyboardTap();
+    void OpenKeyTab(int tab);
+    void PressKey(int index);
     void Type(const char* letter);
     void EraseLetter();
     void FinishKeyboard();

@@ -63,24 +63,27 @@ void DsMenuArt::TopBar(Canvas& canvas, const DsMenuColors& colors)
 }
 
 /// The button that \p text starts with is a letter in a dark circle, as in "B Back".
-static void barButton(Canvas& canvas, int x, const char* text)
+static void barButton(Canvas& canvas, int x, const char* text, u32 textColor)
 {
     const char* letters = "ABXY";
     const char* letter = text[1] == ' ' ? strchr(letters, text[0]) : nullptr;
     if (SystemGraphics::IsLoaded())
     {
         SystemGraphics::Draw(canvas, x, 169, SystemPicture::Button);
-        char label[48];
-        label[0] = 0;
-        if (letter)
+        // the text on the left button is a bit off its middle
+        int middle = x == 31 ? 69 : x + 40;
+        if (!letter)
         {
-            // the menu has these among its own characters, U+E000 to U+E003 in UTF-8
-            strcpy(label, "\xEE\x80\x80");
-            label[2] += letter - letters;
-            text++;
+            canvas.TextCentered(middle, 177, text, textColor);
+            return;
         }
-        strcat(label, text);
-        canvas.TextCentered(x + 40, 177, label, 0x484018);
+        // the menu has these among its own characters, U+E000 to U+E003 in UTF-8
+        char circled[4] = "\xEE\x80\x80";
+        circled[2] += letter - letters;
+        text += 2;
+        int left = middle - (Canvas::MeasureText(text) + 13) / 2;
+        canvas.Text(left, 177, circled, textColor);
+        canvas.Text(left + 13, 177, text, textColor);
         return;
     }
 
@@ -91,20 +94,21 @@ static void barButton(Canvas& canvas, int x, const char* text)
     canvas.Gradient(x + 3, 175, 74, 13, 0xC0C0C0, 0xF8F8F8);
     if (!letter)
     {
-        canvas.TextCentered(x + 40, 177, text, 0x484018);
+        canvas.TextCentered(x + 40, 177, text, textColor);
         return;
     }
     text += 2;
     int left = x + 40 - (Canvas::MeasureText(text) + 12) / 2;
-    canvas.Fill(left + 2, 176, 5, 9, 0x484018);
-    canvas.Fill(left + 1, 177, 7, 7, 0x484018);
-    canvas.Fill(left, 178, 9, 5, 0x484018);
+    canvas.Fill(left + 2, 176, 5, 9, textColor);
+    canvas.Fill(left + 1, 177, 7, 7, textColor);
+    canvas.Fill(left, 178, 9, 5, textColor);
     const char circled[2] = { *letter, 0 };
     canvas.Text(left + 2, 177, circled, 0xE0E0E0);
-    canvas.Text(left + 12, 177, text, 0x484018);
+    canvas.Text(left + 12, 177, text, textColor);
 }
 
-void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2)
+void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char* text1, const char* text2,
+    u32 textColor)
 {
     if (SystemGraphics::IsLoaded())
     {
@@ -114,9 +118,9 @@ void DsMenuArt::BottomBar(Canvas& canvas, const DsMenuColors& colors, const char
     {
         drawBar(canvas, false, colors);
     }
-    barButton(canvas, 31, text1);
+    barButton(canvas, 31, text1, textColor);
     if (text2[0])
-        barButton(canvas, 144, text2);
+        barButton(canvas, 144, text2, textColor);
 }
 
 void DsMenuArt::StatusBar(Canvas& canvas, const DsMenuColors& colors)
@@ -409,11 +413,27 @@ void DsMenuArt::Arrow(Canvas& canvas, int x, int y, bool right, u32 color)
     }
 }
 
-void DsMenuArt::Backspace(Canvas& canvas, int x, int y)
+void DsMenuArt::Backspace(Canvas& canvas, int x, int y, u32 color)
 {
-    canvas.Fill(x, y + 3, 16, 2, INK);
-    canvas.Fill(x + 1, y + 2, 2, 4, INK);
-    canvas.Fill(x + 3, y, 2, 8, INK);
+    canvas.Fill(x + 1, y + 2, 12, 3, color);
+    canvas.Fill(x, y + 3, 1, 1, color);
+    canvas.Fill(x + 2, y + 1, 2, 5, color);
+    canvas.Fill(x + 3, y, 1, 7, color);
+}
+
+void DsMenuArt::KeyboardTab(Canvas& canvas, int x, int y, int tab, bool isSelected, const DsMenuColors& colors)
+{
+    static const SystemPicture pictures[3] =
+        { SystemPicture::LettersTab, SystemPicture::AccentsTab, SystemPicture::SignsTab };
+    static const char* const texts[3] = { "A1", "Ã", "@" };
+    if (SystemGraphics::IsLoaded())
+    {
+        SystemGraphics::Draw(canvas, x, y, pictures[tab], isSelected ? 15 : -1);
+        return;
+    }
+    canvas.Box(x, y, 17, 16, isSelected ? colors.dark : 0x484848);
+    canvas.Fill(x + 1, y + 1, 15, 14, isSelected ? colors.light : 0xB0B0B0);
+    canvas.TextCentered(x + 9, y + 4, texts[tab], INK);
 }
 
 void DsMenuArt::SelectorCorner(Canvas& canvas, int x, int y, const DsMenuColors& colors)

@@ -50,7 +50,7 @@ Y opens a menu to rename, move or delete a game or folder, to make a new folder,
 - Only empty folders can be deleted.
 - The launcher and the `_pico` folder can't be changed.
 
-On the keyboard, X erases a letter, Y is shift, SELECT switches to letters with accents and signs, and START is OK.
+The keyboard is the one of the console's own menu: A types, B erases, Y goes to the next page of keys, with accents or signs, and START goes to Confirm. The pages with Japanese letters and small faces are left out. Signs that a file name can't have are turned down.
 
 ## Settings
 They are kept in `/_pico/settings.json`, under `dsMenu`:
@@ -68,6 +68,6 @@ Themes, background music, statistics and the filters were part of the browser an
 ## The pictures, letters and sounds
 The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps.
 
-The sounds of the menu are notes and very short samples. The launcher plays each of the nine it uses into memory once, when it starts.
+The sounds of the menu are notes and very short samples. The launcher plays each of the ten it uses into memory once, when it starts. One of them is the tick of the clock, which the beeps don't have.
 
 The letters of that font are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.

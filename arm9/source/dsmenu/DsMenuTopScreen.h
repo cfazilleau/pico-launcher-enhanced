@@ -23,7 +23,8 @@ public:
     void ShowSettingsPreview(const char* title, const char* line1, const char* line2);
     void HidePreview() { _previewShown = false; }
 
-    void Update();
+    /// @return \c true when the clock went on to another second.
+    bool Update();
     void VBlank();
 
 private:

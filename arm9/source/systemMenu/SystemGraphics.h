@@ -6,6 +6,9 @@ class Canvas;
 enum class SystemPicture
 {
     Button = 0,                 // 80x32
+    LettersTab = 2,             // 17x16
+    AccentsTab = 4,             // 17x16
+    SignsTab = 5,               // 17x16
     DsCard = 16,                // 32x32
     WideTile = 32,              // 192x48
     PictoChat = 34,             // 97x48
