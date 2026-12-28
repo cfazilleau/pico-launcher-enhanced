@@ -260,6 +260,31 @@ DsText FileOperations::Delete(const Item& item, bool withCheats)
     return DsText::Done;
 }
 
+DsText FileOperations::DeleteSave(const Item& item, u32 slot)
+{
+    auto job = std::make_unique<Job>();
+    DsText error = listFiles(*job, item, item.path);
+    if (error != DsText::Done)
+        return error;
+    bool isAnyDeleted = false;
+    // the first one is the game itself
+    for (u32 i = 1; i < job->fileCount; i++)
+    {
+        const char* path = job->oldPaths[i];
+        u32 baseLength;
+        if (ParseSaveFileName(path + getFolderLength(path), baseLength) != (int)slot)
+            continue;
+        FRESULT result = f_unlink(path);
+        if (result != FR_OK)
+        {
+            LOG_ERROR("Couldn't delete %s (%d)\n", path, result);
+            return isAnyDeleted ? DsText::ErrorPartly : DsText::ErrorCard;
+        }
+        isAnyDeleted = true;
+    }
+    return DsText::Done;
+}
+
 DsText FileOperations::CreateFolder(const char* path)
 {
     FRESULT result = f_mkdir(path);

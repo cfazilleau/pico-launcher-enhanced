@@ -35,5 +35,8 @@ namespace FileOperations
     /// @param withCheats Forgets which cheats were on for its saves.
     DsText Delete(const Item& item, bool withCheats);
 
+    /// @brief Deletes one save of a game, next to the game and in the saves folder.
+    DsText DeleteSave(const Item& item, u32 slot);
+
     DsText CreateFolder(const char* path);
 }

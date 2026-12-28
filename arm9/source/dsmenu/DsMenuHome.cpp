@@ -382,10 +382,26 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
             *letter = toupper(*letter);
         DsMenuArt::PlainFile(_canvas, x + 7, y + 6, text);
     }
-    if (tile)
-        DrawTileText(x, y, tile->lines[0], tile->lines[1], tile->lines[2], game.isHidden);
-
     const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(entry));
+    if (tile)
+    {
+        // the maker makes room for the save that A starts on, when that isn't the main one
+        const char* lines[3] = { tile->lines[0], tile->lines[1], tile->lines[2] };
+        char saveText[GameSaveInfo::kMaxNameBytes + 24];
+        u32 slot = data ? data->saveSlot : 0;
+        if (slot != 0 && (game.saveSlots & (1 << slot)))
+        {
+            const GameSaveInfo* info = _gameDataService.GetSaveInfo(_library->GetName(entry), slot);
+            if (info && info->name.GetString()[0])
+                mini_snprintf(saveText, sizeof(saveText), GetDsText(DsText::UsingNamedSave), info->name.GetString());
+            else
+                mini_snprintf(saveText, sizeof(saveText), GetDsText(DsText::UsingSave), slot);
+            Canvas::FitText(saveText, sizeof(saveText), 132);
+            lines[lines[2][0] ? 2 : 1] = saveText;
+        }
+        DrawTileText(x, y, lines[0], lines[1], lines[2], game.isHidden);
+    }
+
     if (data && data->favorite)
         DsMenuArt::Heart(_canvas, x + 177, y + 5);
     if (data && data->completed)
@@ -509,27 +525,13 @@ bool DsMenuProcess::DrawSaveRow(int row)
         {
             const GameDataEntry* data = _gameDataService.GetEntry(gameName);
             const GameSaveInfo* info = _gameDataService.GetSaveInfo(gameName, slot);
-            bool isLastUsed = data && data->saveSlot == slot && data->lastPlayed.GetString()[0];
+            // the game's own marks are those of its main save
+            bool isFavorite = slot == 0 ? data && data->favorite : info && info->favorite;
+            bool isCompleted = slot == 0 ? data && data->completed : info && info->completed;
             char name[GameSaveInfo::kMaxNameBytes + 24];
             GetSaveName(_savesGame, slot, name, sizeof(name));
-            // "YYYY-MM-DD HH:MM" as "DD/MM/YYYY HH:MM"
-            const char* date = info ? info->lastPlayed.GetString() : "";
-            if (!date[0] && isLastUsed)
-                date = data->lastPlayed;
-            char dateText[32] = "";
-            if (strlen(date) == 16)
-            {
-                memcpy(dateText, date + 8, 2);
-                dateText[2] = '/';
-                memcpy(dateText + 3, date + 5, 2);
-                dateText[5] = '/';
-                memcpy(dateText + 6, date, 4);
-                strcpy(dateText + 10, date + 10);
-            }
-            else if (!(_library->GetEntry(_savesGame).saveSlots & (1 << slot)))
-            {
-                strcpy(dateText, GetDsText(DsText::NeverPlayed));
-            }
+            char dateText[32];
+            bool isLastUsed = GetSaveDate(_savesGame, slot, dateText);
             char number[4] = "★";
             if (slot != 0)
                 mini_snprintf(number, sizeof(number), "%u", slot);
@@ -547,6 +549,10 @@ bool DsMenuProcess::DrawSaveRow(int row)
                 DrawTileText(TILE_X, TILE_Y, name, dateText,
                     cheats[0] ? cheats : isLastUsed ? GetDsText(DsText::LastUsed) : nullptr, false);
             }
+            if (isFavorite)
+                DsMenuArt::Heart(_canvas, TILE_X + 177, TILE_Y + 5);
+            if (isCompleted)
+                DsMenuArt::Check(_canvas, TILE_X + (isFavorite ? 168 : 177), TILE_Y + 5, 0x0A8A3A);
         }
     }
     _canvas.SetOrigin(0, 0);
@@ -659,7 +665,13 @@ void DsMenuProcess::HandleSavesKeys()
     else if (_inputRepeater.Triggered(InputKey::X))
         OpenCheats(_savesGame, _saveSlots[_savesRow]);
     else if (_inputRepeater.Triggered(InputKey::Y))
-        OpenFileMenu(_savesGame, _saveSlots[_savesRow] == _newSaveSlot ? -1 : _saveSlots[_savesRow]);
+    {
+        // there is nothing to change about a save that isn't there yet
+        if (_saveSlots[_savesRow] == _newSaveSlot)
+            PlaySound(DsMenuSound::Refuse);
+        else
+            OpenFileMenu(_savesGame, _saveSlots[_savesRow]);
+    }
     if (_page == Page::Home && _savesOpen && _savesRow != oldRow)
     {
         PlaySound(DsMenuSound::Move);
@@ -868,6 +880,35 @@ void DsMenuProcess::GetSaveName(u32 game, u32 slot, char* name, u32 size) const
         StringUtil::Copy(name, GetDsText(DsText::MainSave), size);
     else
         mini_snprintf(name, size, "%s %u", GetDsText(DsText::Save), slot);
+}
+
+/// Writes when the game was last started on a save, or why there is no date.
+/// Returns whether it was the last one used.
+bool DsMenuProcess::GetSaveDate(u32 game, u32 slot, char* text) const
+{
+    const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(game));
+    const GameSaveInfo* info = _gameDataService.GetSaveInfo(_library->GetName(game), slot);
+    bool exists = _library->GetEntry(game).saveSlots & (1 << slot);
+    bool isLastUsed = exists && data && data->saveSlot == slot && data->lastPlayed.GetString()[0];
+    const char* date = info ? info->lastPlayed.GetString() : "";
+    if (!date[0] && isLastUsed)
+        date = data->lastPlayed;
+    text[0] = 0;
+    if (strlen(date) == 16)
+    {
+        // "YYYY-MM-DD HH:MM" as "DD/MM/YYYY HH:MM"
+        memcpy(text, date + 8, 2);
+        text[2] = '/';
+        memcpy(text + 3, date + 5, 2);
+        text[5] = '/';
+        memcpy(text + 6, date, 4);
+        strcpy(text + 10, date + 10);
+    }
+    else if (!exists)
+    {
+        strcpy(text, GetDsText(data && data->launchCount > 0 ? DsText::NotSavedYet : DsText::NeverPlayed));
+    }
+    return isLastUsed;
 }
 
 /// Counts the cheats of the saves that are shown, which reads the cheat file.

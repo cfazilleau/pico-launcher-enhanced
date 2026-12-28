@@ -25,7 +25,7 @@ struct LibraryEntry
 };
 
 /// @brief Every game on the card, with the folders they are in. Made on the io thread,
-///        and not changed after that.
+///        and not changed after that, except by RemoveSave.
 class GameLibrary
 {
 public:
@@ -48,6 +48,8 @@ public:
     /// @brief Whether both hold the same games and folders with the same saves.
     bool IsSameAs(const GameLibrary& other) const;
 
+    /// @brief For a save that was deleted, without another scan.
+    void RemoveSave(u32 index, u32 slot) { _entries[index].saveSlots &= ~(1 << slot); }
     u32 GetCount() const { return _count; }
     const LibraryEntry& GetEntry(u32 index) const { return _entries[index]; }
     const char* GetPath(u32 index) const { return _text + _entries[index].pathOffset; }

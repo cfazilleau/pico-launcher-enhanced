@@ -44,8 +44,8 @@ public:
 private:
     enum class Page { Home, Settings, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
     enum class RowType { Buttons, LastGame, Apps, Folder, Game, Message };
-    enum class Question { Restart, PowerOff, Delete, StopUsbDrive };
-    enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave };
+    enum class Question { Restart, PowerOff, Delete, DeleteSave, StopUsbDrive };
+    enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave, DeleteSave };
 
     struct Rect
     {
@@ -386,6 +386,9 @@ private:
     void OpenFileMenu(u32 entry, int saveSlot);
     void DrawFileMenu();
     void ActivateFileMenu();
+    void DrawSaveMenu();
+    void ActivateSaveMenu();
+    bool GetSaveDate(u32 game, u32 slot, char* text) const;
     bool IsProtected(u32 entry) const;
     /// @brief Whether deleting a game deletes its save. The one of an emulator's game stays,
     ///        as in the original browser: a save with that name may be for another game.

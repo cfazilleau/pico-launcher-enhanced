@@ -39,7 +39,13 @@ With dumps of PictoChat and DS Download Play from your own DSi or 3DS, saved as 
 ## Saves
 Right on a DS game slides to its saves: the main save, the [extra saves](/docs/Enhanced.md#save-slots) with their names and dates, and a new save. A starts the game on the one that is selected. Left or B goes back.
 
-To name a save, press Y on it and choose Rename save. The name is only shown in the launcher: the file keeps its own, which the loader needs. An empty name brings back the first one.
+Y on a save opens a menu for that save only, to rename it, delete it, or mark it as a favorite or completed. The game and its other saves stay as they are.
+
+- A name is only shown in the launcher: the file keeps its own, which the loader needs. An empty name brings back the first one.
+- The marks of the main save are those of the game: set on one, they show on both. Every extra save has its own.
+- After its save is deleted, the main save stays in the list to start on, and keeps its marks and cheats. A save that another game uses too, like `Game.nds` and `Game.dsi`, can't be deleted here.
+
+A game starts on the save it was last played with. When that isn't the main save, its tile says so in place of the maker, like "Using save 1".
 
 Meanwhile the top screen shows the icon, title and file name of the game below the clock, with its favorite and completed marks. It does so in the cheats and the file menu too.
 
@@ -47,7 +53,7 @@ Meanwhile the top screen shows the icon, title and file name of the game below t
 X on a save opens its cheats: every save has its own, and its tile says how many are on. They are kept in `/_pico/cheats/`, in one file per game, and `usrcheat.dat` is only read. A save without a choice of its own uses the cheats that are on in `usrcheat.dat`, and a new save starts with none.
 
 ## File menu
-Y opens a menu to rename, move or delete a game or folder, to make a new folder, and to mark a game as a favorite or completed.
+Y on a game or folder in the list opens a menu to rename, move or delete a game or folder, to make a new folder, and to mark a game as a favorite or completed.
 
 - The saves of a game go with it when it is renamed, moved or deleted: `.sav` and `.sav1` to `.sav9`, next to it and in a `saves` folder. When a game that runs in an emulator is deleted, its save stays.
 - Renaming also takes your own cover, icon and banner along, and favorites, play time, cheats and the names of saves are kept.

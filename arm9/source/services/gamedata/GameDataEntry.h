@@ -4,8 +4,8 @@
 #include "fat/ff.h"
 #include "picoLoader7.h"
 
-/// @brief The name PicoDex gave one of a game's saves, and when the game was last
-///        started on it. See IGameDataService::GetSaveInfo.
+/// @brief The name PicoDex gave one of a game's saves, when the game was last started on
+///        it, and its marks. See IGameDataService::GetSaveInfo.
 struct GameSaveInfo
 {
     /// @brief The longest name in bytes: PicoDex takes 20 characters, and a kana
@@ -18,6 +18,10 @@ struct GameSaveInfo
     /// @brief "YYYY-MM-DD HH:MM", empty when the save was not started since the
     ///        launcher began keeping a date for each save.
     String<char, kDateLength> lastPlayed;
+    /// @brief The marks of an extra save. The ones of the regular save, slot 0, are the
+    ///        game's own in GameDataEntry.
+    bool favorite = false;
+    bool completed = false;
 };
 
 /// @brief Persisted data for ONE rom file, keyed by its file name (same

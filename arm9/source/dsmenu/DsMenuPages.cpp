@@ -4,6 +4,7 @@
 #include "core/StringUtil.h"
 #include "core/mini-printf.h"
 #include "romBrowser/FileType/Nds/NdsFileType.h"
+#include "romBrowser/SaveFileName.h"
 #include "backlightIpc.h"
 #include "usbDriveIpc.h"
 #include "picoLoaderBootstrap.h"
@@ -183,7 +184,10 @@ void DsMenuProcess::HandlePageKeys()
         case Page::File:
         {
             int oldItem = _item;
-            if (_inputRepeater.Triggered(InputKey::DpadUp))
+            // the menu of a save has two rows
+            if (_targetSlot >= 0 && _inputRepeater.Triggered(InputKey::DpadUp | InputKey::DpadDown))
+                _item = _item / 3 * 3 + 1 - _item % 3;
+            else if (_inputRepeater.Triggered(InputKey::DpadUp))
                 _item = _item / 3 * 3 + (_item + 2) % 3;
             else if (_inputRepeater.Triggered(InputKey::DpadDown))
                 _item = _item / 3 * 3 + (_item + 1) % 3;
@@ -350,7 +354,7 @@ void DsMenuProcess::HandlePageTap(const Point& point)
         {
             for (int i = 0; i < FILE_MENU_COUNT; i++)
             {
-                if (isIn(x, y, 14 + i / 3 * 114, 78 + i % 3 * 30, 114, 26))
+                if (isIn(x, y, 14 + i / 3 * 114, 78 + i % 3 * 30, 114, 26) && (_targetSlot < 0 || i % 3 != 2))
                 {
                     _item = i;
                     ActivateFileMenu();
@@ -485,6 +489,11 @@ void DsMenuProcess::OpenFileMenu(u32 entry, int saveSlot)
 
 void DsMenuProcess::DrawFileMenu()
 {
+    if (_targetSlot >= 0)
+    {
+        DrawSaveMenu();
+        return;
+    }
     DrawTitle(GetDsText(DsText::File), GetDsText(DsText::BackHint), GetDsText(DsText::SelectHint));
     _canvas.Fill(16, 25, 224, 48, 0xFFFFFF);
     _canvas.Box(16, 25, 224, 48, 0x888888);
@@ -537,7 +546,7 @@ void DsMenuProcess::DrawFileMenu()
     const DsText names[FILE_MENU_COUNT] =
     {
         DsText::Rename, DsText::Move,
-        _targetSlot >= 0 ? DsText::RenameSave : DsText::NewFolder,
+        DsText::NewFolder,
         data && data->favorite ? DsText::NotFavorite : DsText::Favorite,
         data && data->completed ? DsText::NotCompleted : DsText::Completed,
         DsText::Delete
@@ -551,6 +560,106 @@ void DsMenuProcess::DrawFileMenu()
         _canvas.TextCentered(x + 55, y + 8, GetDsText(names[i]),
             !canUse ? 0xA0A0A0 : i == 5 ? 0xA81420 : DsMenuArt::INK);
     }
+}
+
+/// The same page for one save, which leaves the game and its other saves alone.
+void DsMenuProcess::DrawSaveMenu()
+{
+    DrawTitle(GetDsText(DsText::Save), GetDsText(DsText::BackHint), GetDsText(DsText::SelectHint));
+    _canvas.Fill(16, 25, 224, 48, 0xFFFFFF);
+    _canvas.Box(16, 25, 224, 48, 0x888888);
+
+    const GameDataEntry* data = _gameDataService.GetEntry(_library->GetName(_target));
+    const GameSaveInfo* info = _gameDataService.GetSaveInfo(_library->GetName(_target), _targetSlot);
+    bool isFavorite = _targetSlot == 0 ? data && data->favorite : info && info->favorite;
+    bool isCompleted = _targetSlot == 0 ? data && data->completed : info && info->completed;
+    bool exists = _library->GetEntry(_target).saveSlots & (1 << _targetSlot);
+    char text[256];
+    GetSaveName(_target, _targetSlot, text, sizeof(text));
+    Canvas::FitText(text, sizeof(text), 184);
+    _canvas.Text(24, 32, text, DsMenuArt::INK);
+    if (isFavorite)
+        DsMenuArt::Heart(_canvas, 225, 31);
+    if (isCompleted)
+        DsMenuArt::Check(_canvas, isFavorite ? 216 : 225, 31, 0x0A8A3A);
+    if (exists && BuildSaveFileName(_library->GetName(_target), _targetSlot, text, sizeof(text)))
+    {
+        Canvas::FitText(text, sizeof(text), 208);
+        _canvas.Text(24, 45, text, DsMenuArt::INK_DIM);
+    }
+    bool isLastUsed = GetSaveDate(_target, _targetSlot, text);
+    _canvas.Text(24, 58, text, DsMenuArt::INK_DIM);
+    if (isLastUsed)
+        _canvas.TextRight(232, 58, GetDsText(DsText::LastUsed), DsMenuArt::INK_DIM);
+
+    // in the places of the other menu, without its last row
+    const DsText names[FILE_MENU_COUNT] =
+    {
+        DsText::Rename, DsText::Delete, DsText::Count,
+        isFavorite ? DsText::NotFavorite : DsText::Favorite,
+        isCompleted ? DsText::NotCompleted : DsText::Completed,
+        DsText::Count
+    };
+    for (int i = 0; i < FILE_MENU_COUNT; i++)
+    {
+        if (names[i] == DsText::Count)
+            continue;
+        int x = 16 + i / 3 * 114, y = 80 + i % 3 * 30;
+        _canvas.Box(x, y, 110, 22, 0x606060);
+        _canvas.Gradient(x + 1, y + 1, 108, 20, 0xF8F8F8, 0xD0D0D0);
+        _canvas.TextCentered(x + 55, y + 8, GetDsText(names[i]),
+            i != 1 ? DsMenuArt::INK : exists ? 0xA81420 : 0xA0A0A0);
+    }
+}
+
+void DsMenuProcess::ActivateSaveMenu()
+{
+    const LibraryEntry& game = _library->GetEntry(_target);
+    const char* name = _library->GetName(_target);
+    if (_item == 0)
+    {
+        PlaySound(DsMenuSound::Open);
+        OpenKeyboard(Operation::RenameSave);
+        return;
+    }
+    if (_item == 1)
+    {
+        if (!(game.saveSlots & (1 << _targetSlot)))
+        {
+            PlaySound(DsMenuSound::Refuse);
+            return;
+        }
+        // two games that only differ in their extension have the same saves
+        const char* extension = strrchr(name, '.');
+        u32 baseLength = extension ? extension - name : strlen(name);
+        for (u32 i = 0; i < _library->GetCount(); i++)
+        {
+            const char* otherName = _library->GetName(i);
+            if (i != _target && !_library->GetEntry(i).isFolder && _library->GetEntry(i).folder == game.folder &&
+                strncasecmp(otherName, name, baseLength) == 0 && strrchr(otherName, '.') == otherName + baseLength &&
+                _fileTypes.GetFileType(otherName)->UsesLoaderSave())
+            {
+                PlaySound(DsMenuSound::Refuse);
+                Say(DsText::ErrorSharedSave);
+                return;
+            }
+        }
+        PlaySound(DsMenuSound::Open);
+        OpenQuestion(Question::DeleteSave);
+        return;
+    }
+
+    PlaySound(DsMenuSound::Select);
+    const GameTile* tile = _tileCache.Get(*_library, _target);
+    const char* gameCode = tile && tile->gameCode[0] ? tile->gameCode : nullptr;
+    if (_item == 3)
+        _gameDataService.ToggleSaveFavorite(name, _targetSlot, gameCode);
+    else
+        _gameDataService.ToggleSaveCompleted(name, _targetSlot, gameCode);
+    _gameDataService.SaveAsync(&_ioTaskQueue);
+    _pageChanged = true;
+    // the main save's marks are the game's, which are on the top screen
+    _previewOutdated = true;
 }
 
 /// Whether the launcher itself is in the way of a change.
@@ -578,6 +687,11 @@ bool DsMenuProcess::IsSaveDeleted(u32 game) const
 
 void DsMenuProcess::ActivateFileMenu()
 {
+    if (_targetSlot >= 0)
+    {
+        ActivateSaveMenu();
+        return;
+    }
     bool isGame = _target != GameLibrary::NO_ENTRY && !_library->GetEntry(_target).isFolder;
     if ((_target == GameLibrary::NO_ENTRY && _item != 2) || (!isGame && (_item == 3 || _item == 4)))
     {
@@ -601,7 +715,7 @@ void DsMenuProcess::ActivateFileMenu()
             OpenMove();
             break;
         case 2:
-            OpenKeyboard(_targetSlot >= 0 ? Operation::RenameSave : Operation::NewFolder);
+            OpenKeyboard(Operation::NewFolder);
             break;
         case 3:
         case 4:
@@ -781,6 +895,8 @@ void DsMenuProcess::StartOperation(Operation operation)
             _operationResult = FileOperations::CreateFolder(_newPath);
         else if (_operation == Operation::Delete)
             _operationResult = FileOperations::Delete(_operationItem, !_operationItem.isFolder && !_sameNameElsewhere);
+        else if (_operation == Operation::DeleteSave)
+            _operationResult = FileOperations::DeleteSave(_operationItem, _targetSlot);
         else
             _operationResult = FileOperations::Rename(_operationItem, _newPath,
                 _operation == Operation::Rename && !_operationItem.isFolder && !_sameNameElsewhere);
@@ -794,6 +910,25 @@ void DsMenuProcess::FinishOperation()
 {
     Operation operation = _operation;
     _operation = Operation::None;
+    if (operation == Operation::DeleteSave && _operationResult == DsText::Done)
+    {
+        BackToHome();
+        _gameDataService.ClearSaveInfo(_library->GetName(_target), _targetSlot);
+        _gameDataService.SaveAsync(&_ioTaskQueue);
+        _library->RemoveSave(_target, _targetSlot);
+        // a new save in its place starts without cheats
+        _newCheatsPath[0] = 0;
+        _countedGame = GameLibrary::NO_ENTRY;
+        OpenSaves(_target);
+        _ioTaskQueue.Enqueue([this] (const vu8& cancelRequested)
+        {
+            _library->WriteIndex(_settings.showHiddenFiles);
+            return TaskResult<void>::Completed();
+        });
+        PlaySound(DsMenuSound::Select);
+        Say(DsText::Done);
+        return;
+    }
     _savesOpen = false;
     _savesGame = GameLibrary::NO_ENTRY;
     BackToHome();
@@ -1037,6 +1172,12 @@ void DsMenuProcess::OpenQuestion(Question question)
     {
         OpenPopup(GetDsText(DsText::PowerOff1), GetDsText(DsText::PowerOff2), GetDsText(DsText::PowerOff3));
     }
+    else if (question == Question::DeleteSave)
+    {
+        char name[GameSaveInfo::kMaxNameBytes + 24];
+        GetSaveName(_target, _targetSlot, name, sizeof(name));
+        OpenPopup(name, GetDsText(DsText::DeleteSave1), GetDsText(DsText::DeleteSave2));
+    }
     else
     {
         bool isFolder = _library->GetEntry(_target).isFolder;
@@ -1069,7 +1210,8 @@ void DsMenuProcess::AnswerQuestion(bool isYes)
 {
     _popupOpen = false;
     // the card may have been read again meanwhile, without the game
-    if (!isYes || (_question == Question::Delete && _target == GameLibrary::NO_ENTRY))
+    if (!isYes || ((_question == Question::Delete || _question == Question::DeleteSave) &&
+        _target == GameLibrary::NO_ENTRY))
     {
         PlaySound(DsMenuSound::Cancel);
         // an app that couldn't start leaves an empty page
@@ -1081,6 +1223,11 @@ void DsMenuProcess::AnswerQuestion(bool isYes)
     if (_question == Question::Delete)
     {
         StartOperation(Operation::Delete);
+        return;
+    }
+    if (_question == Question::DeleteSave)
+    {
+        StartOperation(Operation::DeleteSave);
         return;
     }
     if (_question == Question::StopUsbDrive)
