@@ -41,9 +41,9 @@ public:
     void Exit() override;
 
 private:
-    enum class Page { Home, Settings, File, Move, Keyboard, Cheats, Working, Starting };
+    enum class Page { Home, Settings, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
     enum class RowType { Buttons, LastGame, Apps, Folder, Game, Message };
-    enum class Question { Restart, PowerOff, Delete };
+    enum class Question { Restart, PowerOff, Delete, StopUsbDrive };
     enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave };
 
     struct Rect
@@ -146,6 +146,15 @@ private:
     // where things are on the screen now, moving to where they should be. 1/256 pixels
     int _viewX = 0;
     int _viewY = 0;
+    /// @brief The half of the bitmap the games are in, 0 or 256. The saves are in the other
+    ///        one, and so is the old list while another folder slides in.
+    int _homeX = 0;
+    /// @brief Where the page starts in the bitmap, a multiple of the squares of the paper.
+    ///        It makes the rows of two folders level while one slides in.
+    int _homeTop = 0;
+    /// @brief How far the page still has to slide to the open folder.
+    int _slide = 0;
+    int _slideFade = 0;
     int _selector[4];
     DrawnRow _drawnRows[2][MAX_DRAWN_ROWS + 1];
     int _drawnRowCount[2] = {};
@@ -172,6 +181,9 @@ private:
     int _heldFrames = 0;
     char _input[INPUT_LENGTH];
     Question _question = Question::PowerOff;
+    u32 _usbState = 0;
+    /// @brief The PC may have changed the card, so the launcher can't go on with it.
+    bool _usbWasConnected = false;
     bool _settingsChanged = false;
     bool _hiddenFilesChanged = false;
     bool _appIsPictoChat = false;
@@ -294,6 +306,7 @@ private:
     void ScrollToSelection();
     void InvalidateHome();
     void SnapView();
+    void ClearOtherHalf();
     void UpdateHome();
     void UpdatePreview();
     void UpdateRows(int half, int firstRow, int lastRow);
@@ -322,6 +335,7 @@ private:
     void UpdateSystemMenu();
     void OpenFolder(u32 folder);
     void LeaveFolder();
+    void StartSlide(int direction);
     void ChangeBrightness();
 
     // DsMenuPages.cpp
@@ -339,6 +353,10 @@ private:
     void DrawSettings();
     void ChangeSetting(int direction);
     void CloseSettings();
+
+    void OpenUsbDrive();
+    void UpdateUsbDrive();
+    void DrawUsbDrive();
     void OpenFileMenu(u32 entry, int saveSlot);
     void DrawFileMenu();
     void ActivateFileMenu();

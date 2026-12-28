@@ -23,7 +23,7 @@ The top screen has the status bar, the clock and the calendar. The touch screen 
 
 On the touch screen, a first tap selects and a second one opens. Drag up and down to scroll, drag to the left on a game for its saves or on a folder to open it, and drag to the right to leave the folder.
 
-With folders on, the list shows one folder at a time, below the last game and the two tiles. The launcher starts in the folder that was open last.
+With folders on, a folder slides in from the right and out again, and the list shows one folder at a time, below the last game and the two tiles. The launcher starts in the folder that was open last.
 
 The list is kept in `/_pico/dsmenu.idx`, so it is there right away when the launcher starts. The card is read again each time, and the list follows when something changed. The file can be deleted at any time.
 
@@ -71,6 +71,13 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Sounds | `sounds` | `true` (default), `false` |
 
 Themes, background music, statistics and the filters were part of the browser and aren't in the DS menu.
+
+## Connect to a PC
+With a DSpico, the last line of the settings shows the SD card to a PC as a USB drive. Plug a cable into the DSpico's USB port and the card turns up like any memory stick. It is USB full speed, so at most about 1 MB per second: fine for a few games, slow for a whole card.
+
+The launcher saves everything first and stays off the card from then on, because two sides that write to it would destroy its files. Eject the drive on the PC when you are done, then press B to turn the console off. It has to be turned on again, since the launcher doesn't know what the PC changed. As long as no PC has connected, B just goes back. Closing the lid doesn't put the console to sleep meanwhile.
+
+The DSpico's firmware has a known fault that can make it crash when USB is used again after a reset. Unplugging the cable before turning the console on again avoids it.
 
 ## The pictures, letters and sounds
 The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps.

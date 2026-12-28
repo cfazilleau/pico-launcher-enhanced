@@ -1,0 +1,3 @@
+- `libtwl`: submodule.
+- `tinyusb`: submodule, [TinyUSB](https://github.com/hathach/tinyusb). `Makefile.arm7` builds only the parts a USB drive needs. MIT license.
+- `dspico-usb`: the DSpico platform code of the [DSpico USB examples](https://github.com/LNH-team/dspico-usb-examples), unchanged, with a `common.h` of our own. Zlib license.

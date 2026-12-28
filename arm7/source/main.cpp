@@ -34,6 +34,7 @@
 #include "Arm7State.h"
 #include "mmc/tmio.h"
 #include "touchScreen.h"
+#include "usb/UsbStorage.h"
 
 static NocashOutputStream sNocashOutputStream;
 static PlainLogger sPlainLogger = PlainLogger(LogLevel::All, std::unique_ptr<IOutputStream>(&sNocashOutputStream));
@@ -306,6 +307,7 @@ static void initializeArm7()
         sDsiSdIpcService.Start();
     }
 
+    usbStorage_init();
     sDldiIpcService.Start();
     pload_init();
     systemMenu_init();
@@ -418,7 +420,10 @@ int main()
         SHARED_KEY_XY = keys;
         applyPendingBacklight();
         systemMenu_update();
-        checkLidSleep();
+        usbStorage_update();
+        // asleep it would leave the PC without its drive
+        if (!usbStorage_isActive())
+            checkLidSleep();
         updateArm7();
     }
 

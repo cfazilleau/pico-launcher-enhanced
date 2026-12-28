@@ -697,8 +697,8 @@ void DsMenuProcess::VBlank()
     int viewX = 0, viewY = 0;
     if (_shownPage == Page::Home)
     {
-        viewX = (_viewX + 128) >> 8;
-        viewY = (_viewY + 128) >> 8;
+        viewX = _homeX + ((_viewX + _slide + 128) >> 8);
+        viewY = _homeTop + ((_viewY + 128) >> 8);
         sShownFadeTable = _fadeTables[_fadeTableToShow];
         startFade();
     }
@@ -708,10 +708,10 @@ void DsMenuProcess::VBlank()
         startFade();
         REG_BLDALPHA = 16;
     }
-    REG_BG2X = viewX << 8;
-    REG_BG2Y = viewY << 8;
+    REG_BG2X = (viewX & 511) << 8;
+    REG_BG2Y = (viewY & 255) << 8;
     // the squares line up with the tiles on both halves
-    REG_BG0HOFS = viewX * 240 / 256 % 48;
+    REG_BG0HOFS = ((viewX * 240 / 256 % 48) + 48) % 48;
     REG_BG0VOFS = ((viewY % 48) + 48) % 48;
 
     if (_exit || _fadeToWhite)

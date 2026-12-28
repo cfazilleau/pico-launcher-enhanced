@@ -190,6 +190,7 @@ void DsMenuProcess::InvalidateHome()
 /// Puts everything where it is going, without the motion.
 void DsMenuProcess::SnapView()
 {
+    _slide = 0;
     _viewX = _savesOpen ? SAVES_X * 256 : 0;
     _viewY = (_savesOpen ? _savesTop + _savesScroll : _scroll) * 256;
     Rect rect = GetHomeSelection();
@@ -220,7 +221,7 @@ void DsMenuProcess::UpdatePreview()
     if (_pageOpening || _page == Page::Starting || _page == Page::Working)
         return;
     u32 game = _page != Page::Home ? _target : _savesOpen ? _savesGame : GameLibrary::NO_ENTRY;
-    bool isSettings = _page == Page::Settings;
+    bool isSettings = _page == Page::Settings || _page == Page::UsbDrive;
     if (isSettings || !_library ||
         (game != GameLibrary::NO_ENTRY && _library->GetEntry(game).isFolder))
     {
@@ -258,18 +259,18 @@ void DsMenuProcess::UpdateHome()
     UpdateCheatCounts();
     MoveTo(_viewX, _savesOpen ? SAVES_X * 256 : 0);
     MoveTo(_viewY, (_savesOpen ? _savesTop + _savesScroll : _scroll) * 256);
-    if (_viewX == 0 && !_savesOpen && _savesGame != GameLibrary::NO_ENTRY)
-    {
-        _savesGame = GameLibrary::NO_ENTRY;
-        _canvas.SetOrigin(0, 0);
-        _canvas.Clear(SAVES_X, 0, 256, 256);
-    }
+    bool wasSliding = _slide != 0;
+    MoveTo(_slide, 0);
+    if ((_viewX == 0 && !_savesOpen && _savesGame != GameLibrary::NO_ENTRY) || (wasSliding && _slide == 0))
+        ClearOtherHalf();
 
     _canvas.SetOrigin(0, 0);
     int viewY = (_viewY + 128) >> 8;
     // the saves have their title at the top
     int homeFade = std::clamp(viewY, 0, 24);
     int savesFade = _savesGame == GameLibrary::NO_ENTRY ? 0 : std::clamp(viewY - _savesTop, 0, 24);
+    if (_slide != 0)
+        homeFade += (_slideFade - homeFade) * std::abs(_slide) / (256 * 256);
     UpdateFade(homeFade + (savesFade - homeFade) * _viewX / (SAVES_X * 256));
     if (_viewX < SAVES_X * 256)
         UpdateRows(0, GetRowAt(viewY), GetRowAt(viewY + 191));
@@ -277,6 +278,14 @@ void DsMenuProcess::UpdateHome()
         UpdateRows(1, GetRowAt(std::max(0, viewY - _savesTop)), GetRowAt(std::max(0, viewY - _savesTop + 191)));
 
     DrawSelector(GetHomeSelection(), true);
+}
+
+/// Once the saves or the folder before are out of view.
+void DsMenuProcess::ClearOtherHalf()
+{
+    _savesGame = GameLibrary::NO_ENTRY;
+    _canvas.SetOrigin(0, 0);
+    _canvas.Clear(_homeX ^ 256, 0, 256, 256);
 }
 
 /// Draws the rows that came into view, over the ones that left it.
@@ -386,7 +395,9 @@ bool DsMenuProcess::DrawGameTile(int x, int y, u32 entry, u32 paletteSlot, bool 
 /// Returns false when it has to be drawn again later.
 bool DsMenuProcess::DrawHomeRow(int row)
 {
-    _canvas.SetOrigin(0, GetRowTop(row));
+    // the icons of the folder that slides out keep their colors
+    int paletteSlot = row % MAX_DRAWN_ROWS + (_homeX ? MAX_DRAWN_ROWS : 0);
+    _canvas.SetOrigin(_homeX, _homeTop + GetRowTop(row));
     _canvas.Clear(0, 0, 256, ROW_HEIGHT);
     bool isComplete = true;
     if (row < GetRowCount())
@@ -401,7 +412,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
             {
                 if (entry != GameLibrary::NO_ENTRY)
                 {
-                    isComplete = DrawGameTile(TILE_X, TILE_Y, entry, row % MAX_DRAWN_ROWS, true);
+                    isComplete = DrawGameTile(TILE_X, TILE_Y, entry, paletteSlot, true);
                     break;
                 }
                 DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y, true);
@@ -428,7 +439,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
             }
             case RowType::Game:
             {
-                isComplete = DrawGameTile(TILE_X, TILE_Y, entry, row % MAX_DRAWN_ROWS, true);
+                isComplete = DrawGameTile(TILE_X, TILE_Y, entry, paletteSlot, true);
                 break;
             }
             case RowType::Message:
@@ -453,7 +464,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
 bool DsMenuProcess::DrawSaveRow(int row)
 {
     bool isComplete = true;
-    _canvas.SetOrigin(SAVES_X, _savesTop + GetRowTop(row));
+    _canvas.SetOrigin(_homeX ^ 256, _homeTop + _savesTop + GetRowTop(row));
     _canvas.Clear(0, 0, 256, ROW_HEIGHT);
     const char* gameName = _library->GetName(_savesGame);
     if (row == 0)
@@ -926,6 +937,11 @@ void DsMenuProcess::OpenSaves(u32 game)
     if (_newSaveSlot >= 0)
         _saveSlots[_saveCount++] = _newSaveSlot;
 
+    if (_slide != 0)
+    {
+        _slide = 0;
+        ClearOtherHalf();
+    }
     if (_savesGame != game || !_savesOpen)
     {
         PlaySound(DsMenuSound::Move);
@@ -954,19 +970,45 @@ void DsMenuProcess::OpenFolder(u32 folder)
     _folder = folder;
     BuildItems();
     _row = GetFirstItemRow();
-    // with its first game or folder right at the top
-    _scroll = GetMaxScroll();
-    Say(folder == GameLibrary::NO_ENTRY ? GetDsText(DsText::SdCard) : _library->GetName(folder));
-    OpenPage(Page::Home);
+    Say(_library->GetName(folder));
+    StartSlide(1);
 }
 
 /// Goes up, to the folder that was open.
 void DsMenuProcess::LeaveFolder()
 {
-    u32 oldFolder = _folder;
-    OpenFolder(_library->GetEntry(oldFolder).folder);
     PlaySound(DsMenuSound::Back);
+    u32 oldFolder = _folder;
+    _folder = _library->GetEntry(oldFolder).folder;
+    BuildItems();
     SelectPath(_library->GetPath(oldFolder));
+    Say(_folder == GameLibrary::NO_ENTRY ? GetDsText(DsText::SdCard) : _library->GetName(_folder));
+    StartSlide(-1);
+}
+
+/// Slides to the list of another folder, which is drawn in the other half of the bitmap.
+/// \param direction 1 when it comes from the right, -1 from the left.
+void DsMenuProcess::StartSlide(int direction)
+{
+    int oldViewY = _viewY;
+    _slideFade = std::clamp((_viewY + 128) >> 8, 0, 24);
+    // with the selected game or folder right at the top
+    _scroll = GetMaxScroll();
+    ScrollToSelection();
+    // the new rows go next to the old ones, so that the page only slides sideways
+    int rows = (oldViewY - _scroll * 256) / 256;
+    rows = (rows + (rows < 0 ? -ROW_HEIGHT / 2 : ROW_HEIGHT / 2)) / ROW_HEIGHT;
+    _homeTop += rows * ROW_HEIGHT;
+    _viewY -= rows * ROW_HEIGHT * 256;
+    _selector[1] += _viewY - oldViewY;
+    _viewX = 0;
+    _homeX ^= 256;
+    _slide = -direction * 256 * 256;
+    InvalidateHome();
+    // what is there can be from a slide that wasn't over yet
+    _canvas.SetOrigin(0, 0);
+    _canvas.Clear(_homeX, 0, 256, 256);
+    _savesGame = GameLibrary::NO_ENTRY;
 }
 
 /// To the next or previous first letter in the list.

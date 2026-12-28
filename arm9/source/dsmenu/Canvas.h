@@ -12,8 +12,8 @@ class Canvas
 {
 public:
     /// @brief The colors from here on are for the game icons, 16 for each of them.
-    static constexpr u32 ICON_PALETTE_START = 160;
-    static constexpr u32 ICON_PALETTE_COUNT = 5;
+    static constexpr u32 ICON_PALETTE_START = 80;
+    static constexpr u32 ICON_PALETTE_COUNT = 10;
 
     /// @param width 256 or 512.
     /// @param height 192 or 256.

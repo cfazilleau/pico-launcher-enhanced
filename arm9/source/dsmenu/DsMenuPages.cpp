@@ -5,16 +5,24 @@
 #include "core/mini-printf.h"
 #include "romBrowser/FileType/Nds/NdsFileType.h"
 #include "backlightIpc.h"
+#include "usbDriveIpc.h"
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
 #define SETTING_COUNT   6
+/// After the settings, only with a DSpico.
+#define USB_DRIVE_ITEM  SETTING_COUNT
 #define FILE_MENU_COUNT 6
 #define FOOTER_Y        168
 
 /// The files of a folder that moves get longer paths than the games in it: "saves/" and
 /// one more letter for the extension.
 #define MAX_MOVED_PATH  (255 - 7)
+
+static int GetSettingCount()
+{
+    return usbDrive_isSupported() ? USB_DRIVE_ITEM + 1 : SETTING_COUNT;
+}
 
 void DsMenuProcess::BackToHome()
 {
@@ -23,6 +31,8 @@ void DsMenuProcess::BackToHome()
 
 void DsMenuProcess::UpdatePage()
 {
+    if (_page == Page::UsbDrive)
+        UpdateUsbDrive();
     if (_page == Page::Cheats && !_cheatsShown && _cheatsRead == _cheatsAsked)
     {
         _cheatsShown = true;
@@ -45,7 +55,7 @@ void DsMenuProcess::UpdatePage()
         DrawKeys();
     }
     // the keyboard has its own selector
-    if (_page != Page::Keyboard && _page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
+    if (_page != Page::Keyboard && _page != Page::UsbDrive && _page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
     {
         Rect rect = GetPageSelection();
         if (_pageFade == 16)
@@ -67,6 +77,7 @@ void DsMenuProcess::DrawPage()
     switch (_page)
     {
         case Page::Settings: DrawSettings(); break;
+        case Page::UsbDrive: DrawUsbDrive(); break;
         case Page::File: DrawFileMenu(); break;
         case Page::Move: DrawMove(); break;
         case Page::Keyboard: DrawKeyboard(); break;
@@ -154,12 +165,18 @@ void DsMenuProcess::HandlePageKeys()
     {
         case Page::Settings:
         {
-            MoveInList(SETTING_COUNT);
+            MoveInList(GetSettingCount());
             if (_inputRepeater.Triggered(InputKey::DpadLeft))
                 ChangeSetting(-1);
             else if (_inputRepeater.Triggered(InputKey::DpadRight | InputKey::A))
                 ChangeSetting(1);
             else if (_inputRepeater.Triggered(InputKey::B | InputKey::Start))
+                GoBack();
+            break;
+        }
+        case Page::UsbDrive:
+        {
+            if (_inputRepeater.Triggered(InputKey::B))
                 GoBack();
             break;
         }
@@ -221,6 +238,14 @@ void DsMenuProcess::GoBack()
     {
         CloseSettings();
     }
+    else if (_page == Page::UsbDrive)
+    {
+        // goes on in UpdateUsbDrive, once the card is free
+        if (_usbState == IPC_USB_STATE_CONNECTED)
+            OpenQuestion(Question::StopUsbDrive);
+        else
+            usbDrive_stop();
+    }
     else if (_page == Page::Move || _page == Page::Keyboard)
     {
         OpenPage(Page::File);
@@ -280,7 +305,7 @@ void DsMenuProcess::HandlePageTap(const Point& point)
         case Page::Move:
         case Page::Cheats:
         {
-            int count = _page == Page::Settings ? SETTING_COUNT : _page == Page::Move ? _folderCount : GetCheatCount();
+            int count = _page == Page::Settings ? GetSettingCount() : _page == Page::Move ? _folderCount : GetCheatCount();
             int item = _itemScroll + (y - 24) / 24;
             if (y < 24 || y >= 24 + LIST_ROWS * 24 || item >= count)
                 return;
@@ -346,11 +371,23 @@ void DsMenuProcess::DrawSettings()
         _canvas.TextCentered(192, y + 8, GetDsText(values[i]), _colors.dark);
         DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
     }
-    DrawListBar(SETTING_COUNT);
+    int y;
+    if (GetSettingCount() > USB_DRIVE_ITEM && DrawListRow(USB_DRIVE_ITEM, y))
+    {
+        _canvas.Text(24, y + 8, GetDsText(DsText::UsbDrive), DsMenuArt::INK);
+        DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
+    }
+    DrawListBar(GetSettingCount());
 }
 
 void DsMenuProcess::ChangeSetting(int direction)
 {
+    if (_item == USB_DRIVE_ITEM)
+    {
+        if (direction > 0)
+            OpenUsbDrive();
+        return;
+    }
     switch (_item)
     {
         case 0:
@@ -402,6 +439,86 @@ void DsMenuProcess::CloseSettings()
         }
     }
     BackToHome();
+}
+
+// ---------------- the SD card as a USB drive ----------------
+
+void DsMenuProcess::OpenUsbDrive()
+{
+    if (_scanRunning)
+    {
+        PlaySound(DsMenuSound::Refuse);
+        Say(DsText::Reading);
+        return;
+    }
+    PlaySound(DsMenuSound::Open);
+    // Two sides that write to one file system would destroy it. So everything is saved, and
+    // without the thread nothing here can get to the card.
+    if (_settingsChanged)
+        SaveSettings();
+    FinishSaving();
+    _ioTaskQueue.StopThread();
+    _usbWasConnected = false;
+    _usbState = IPC_USB_STATE_WAITING;
+    usbDrive_start();
+    OpenPage(Page::UsbDrive);
+}
+
+void DsMenuProcess::UpdateUsbDrive()
+{
+    u32 state = usbDrive_getState();
+    if (state == _usbState)
+        return;
+    _usbState = state;
+    if (state == IPC_USB_STATE_CONNECTED)
+    {
+        _usbWasConnected = true;
+        PlaySound(DsMenuSound::Open);
+    }
+    else if (_popupOpen)
+    {
+        // it was about the PC that had the card
+        _popupOpen = false;
+    }
+    _pageChanged = true;
+    if (state != IPC_USB_STATE_OFF)
+        return;
+    if (_usbWasConnected)
+    {
+        OpenPage(Page::Working);
+        power_turnOff();
+        return;
+    }
+    // no PC was there, so the card is as it was
+    _ioTaskQueue.StartThread(1, _ioTaskThreadStack, sizeof(_ioTaskThreadStack));
+    OpenPage(Page::Settings);
+}
+
+void DsMenuProcess::DrawUsbDrive()
+{
+    DsText lines[3] = { DsText::UsbWaiting1, DsText::UsbWaiting2, DsText::UsbWaiting3 };
+    if (_usbState == IPC_USB_STATE_CONNECTED)
+    {
+        lines[0] = DsText::UsbConnected1;
+        lines[1] = DsText::UsbConnected2;
+        lines[2] = DsText::UsbConnected3;
+    }
+    else if (_usbState == IPC_USB_STATE_GONE)
+    {
+        lines[0] = DsText::UsbGone1;
+        lines[1] = DsText::UsbGone2;
+        lines[2] = DsText::UsbGone3;
+    }
+    DrawTitle(GetDsText(DsText::UsbDrive), GetDsText(_usbWasConnected ? DsText::TurnOffHint : DsText::BackHint), "");
+    _canvas.Fill(16, 62, 224, 64, 0xFFFFFF);
+    _canvas.Box(16, 62, 224, 64, 0x888888);
+    if (_usbState == IPC_USB_STATE_ERROR)
+    {
+        _canvas.TextCentered(128, 90, GetDsText(DsText::UsbError), DsMenuArt::INK);
+        return;
+    }
+    for (int i = 0; i < 3; i++)
+        _canvas.TextCentered(128, 75 + i * 15, GetDsText(lines[i]), DsMenuArt::INK);
 }
 
 // ---------------- file menu ----------------
@@ -965,6 +1082,10 @@ void DsMenuProcess::OpenQuestion(Question question)
     {
         OpenPopup(GetDsText(DsText::Restart1), GetDsText(DsText::Restart2), nullptr);
     }
+    else if (question == Question::StopUsbDrive)
+    {
+        OpenPopup(GetDsText(DsText::UsbStop1), GetDsText(DsText::UsbStop2), GetDsText(DsText::UsbStop3));
+    }
     else if (question == Question::PowerOff)
     {
         OpenPopup(GetDsText(DsText::PowerOff1), GetDsText(DsText::PowerOff2), GetDsText(DsText::PowerOff3));
@@ -1013,6 +1134,11 @@ void DsMenuProcess::AnswerQuestion(bool isYes)
     if (_question == Question::Delete)
     {
         StartOperation(Operation::Delete);
+        return;
+    }
+    if (_question == Question::StopUsbDrive)
+    {
+        usbDrive_stop();
         return;
     }
     if (_question == Question::Restart)
