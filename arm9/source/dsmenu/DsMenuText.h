@@ -5,7 +5,7 @@ enum class DsText
 {
     NoSystemMenu, OtherSystemMenu, SystemMenuFailed, OwnPictures,
     PictoChat, DownloadPlay, Settings, SettingsInfo1, SettingsInfo2, LastGame, AppsPosition, Top, Bottom, Hidden, Folders, OneList, Browse,
-    HiddenFiles, Shown, SortBy, Name, Recent, Sounds,
+    HiddenFiles, Shown, SortBy, Name, Recent, Sounds, ConsoleMessage,
     UsbDrive, UsbStep1A, UsbStep1B, UsbStep2A, UsbStep2B, UsbStep3A, UsbStep3B,
     UsbPreparing, UsbPreparingInfo, UsbWaiting, UsbWaitingInfo, UsbIdle, UsbIdleInfo, UsbWriting, UsbReading,
     UsbBusyInfo, UsbEjected, UsbEjectedInfo, UsbGone, UsbGoneInfo, UsbCardError, UsbErrorOnce, UsbErrorTimes, UsbNoCard,

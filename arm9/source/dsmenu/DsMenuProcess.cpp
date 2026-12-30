@@ -233,6 +233,7 @@ void DsMenuProcess::ApplyLook()
 {
     _colors = DsMenuArt::GetColors(PersonalData->theme);
     _topScreen.SetColors(_colors);
+    _topScreen.SetSystemMenuNote(_settings.showSystemMenuNote);
     _overlay.ResetColors();
     _overlay.SetOrigin(0, 0);
     _overlay.Clear(0, 0, 256, 192);

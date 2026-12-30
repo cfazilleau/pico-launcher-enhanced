@@ -9,7 +9,7 @@
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
-#define SETTING_COUNT   6
+#define SETTING_COUNT   7
 /// After the settings, only with a DSpico.
 #define USB_DRIVE_ITEM  SETTING_COUNT
 #define FILE_MENU_COUNT 6
@@ -365,7 +365,8 @@ void DsMenuProcess::DrawSettings()
 {
     static const DsText names[SETTING_COUNT] =
     {
-        DsText::LastGame, DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds
+        DsText::LastGame, DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds,
+        DsText::ConsoleMessage
     };
     static const DsText positions[] = { DsText::Top, DsText::Bottom, DsText::Hidden };
     const DsText values[SETTING_COUNT] =
@@ -375,7 +376,8 @@ void DsMenuProcess::DrawSettings()
         _settings.showFolders ? DsText::Browse : DsText::OneList,
         _settings.showHiddenFiles ? DsText::Shown : DsText::Hidden,
         _settings.sort == DsMenuSort::Recent ? DsText::Recent : DsText::Name,
-        _settings.sounds ? DsText::On : DsText::Off
+        _settings.sounds ? DsText::On : DsText::Off,
+        _settings.showSystemMenuNote ? DsText::Shown : DsText::Hidden
     };
     DrawTitle(GetDsText(DsText::Settings), GetDsText(DsText::BackHint), GetDsText(DsText::ChangeHint));
     for (int i = 0; i < SETTING_COUNT; i++)
@@ -428,6 +430,10 @@ void DsMenuProcess::ChangeSetting(int direction)
             break;
         case 5:
             _settings.sounds = !_settings.sounds;
+            break;
+        case 6:
+            _settings.showSystemMenuNote = !_settings.showSystemMenuNote;
+            _topScreen.SetSystemMenuNote(_settings.showSystemMenuNote);
             break;
     }
     _settingsChanged = true;

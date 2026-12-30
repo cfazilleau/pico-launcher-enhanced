@@ -19,4 +19,6 @@ public:
     bool showHiddenFiles = false;
     DsMenuSort sort = DsMenuSort::Name;
     bool sounds = true;
+    /// @brief The text on the top screen when the console's own pictures can't be used.
+    bool showSystemMenuNote = true;
 };

@@ -281,7 +281,7 @@ void DsMenuTopScreen::DrawBackground()
 void DsMenuTopScreen::DrawSystemMenuNote()
 {
     SystemGraphics::Status status = SystemGraphics::GetStatus();
-    if (status == SystemGraphics::Status::Loaded)
+    if (!_systemMenuNoteShown || status == SystemGraphics::Status::Loaded)
         return;
     DsText reason = status == SystemGraphics::Status::NoMenu ? DsText::NoSystemMenu :
         status == SystemGraphics::Status::OtherVersion ? DsText::OtherSystemMenu : DsText::SystemMenuFailed;

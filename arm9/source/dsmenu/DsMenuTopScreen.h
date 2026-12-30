@@ -14,6 +14,8 @@ public:
 
     void InitVram();
     void SetColors(const DsMenuColors& colors);
+    /// @brief Whether to say so when the console's own pictures can't be used.
+    void SetSystemMenuNote(bool isShown) { _systemMenuNoteShown = isShown; _drawn = false; }
 
     /// @brief Shows the wide tile of a game below the clock, which moves up for it.
     void ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted);
@@ -40,6 +42,7 @@ private:
     int _previewOffset = 48 * 256;
     DsMenuColors _colors = {};
     bool _drawn = false;
+    bool _systemMenuNoteShown = true;
     u32 _framesToClock = 0;
     int _hour = -1, _minute = -1, _second = -1;
     int _day = -1, _month = -1, _year = -1;

@@ -26,6 +26,7 @@ static const char* const sTexts[] =
     "Name",
     "Recent",
     "Sounds",
+    "Console message",
     "Connect to a PC",
     "Plug a USB cable into the DSpico",
     "and into the PC.",

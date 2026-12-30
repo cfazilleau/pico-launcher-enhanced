@@ -76,6 +76,7 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
 | Sort by | `sort` | `name` (default), `recent` |
 | Sounds | `sounds` | `true` (default), `false` |
+| Console message | `consoleMessage` | `true` (default), `false` to hide the text on the top screen that says why the [console's own pictures](#the-pictures-letters-and-sounds) aren't used |
 
 The browser of Pico Launcher, with its themes, background music, statistics and filters, isn't part of this launcher.
 
