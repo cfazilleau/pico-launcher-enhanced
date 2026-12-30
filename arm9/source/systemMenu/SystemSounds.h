@@ -22,7 +22,7 @@ public:
         u32 length = 0;
     };
 
-    /// @param archive The sounds from SystemGraphics::GetSounds.
+    /// @param archive The sounds from SystemGraphics::TakeSounds.
     SystemSounds(const u8* archive);
 
     /// @param index The number of the sound in the menu.

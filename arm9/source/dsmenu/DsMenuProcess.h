@@ -197,11 +197,11 @@ private:
     u32 _usbErrorFrames = 0;
     u32 _usbSeconds = 0;
     /// @brief The counts a frame ago, and when the last second began.
-    u32 _usbLastBlocks[2];
-    u32 _usbSecondBlocks[2];
+    u32 _usbLastBlocks[2] = {};
+    u32 _usbSecondBlocks[2] = {};
     u32 _usbLastErrors = 0;
     /// @brief The KB of each second, the newest last. Below 0 is what went to the PC.
-    s16 _usbHistory[USB_HISTORY_LENGTH];
+    s16 _usbHistory[USB_HISTORY_LENGTH] = {};
     int _usbSpeed = 0;
     /// @brief The PC may have changed the card, so the launcher has to start over.
     bool _usbWasConnected = false;
@@ -349,7 +349,6 @@ private:
     void OpenSaves(u32 game);
     void CloseSaves();
     void JumpToLetter(int direction);
-    u32 GetSelectedEntry() const;
     void LaunchGame(u32 game, int saveSlot);
     void OpenApp(bool pictoChat);
     void StartSystemMenu(SystemMenu::App app);
@@ -388,6 +387,7 @@ private:
     void ActivateFileMenu();
     void DrawSaveMenu();
     void ActivateSaveMenu();
+    void ToggleMark(bool isFavorite);
     bool GetSaveDate(u32 game, u32 slot, char* text) const;
     bool IsProtected(u32 entry) const;
     /// @brief Whether deleting a game deletes its save. The one of an emulator's game stays,
@@ -422,7 +422,6 @@ private:
     void TurnCheatsOff();
     void ActivateCheat();
     void CloseCheats();
-    void DisableCheats(const CheatEntry* category);
     void OpenQuestion(Question question);
     void HandlePopupKeys();
     void HandlePopupTap(const Point& point);
@@ -431,5 +430,4 @@ private:
     void StartRename(Operation operation, u32 folder, const char* name);
     void StartOperation(Operation operation);
     void FinishOperation();
-    void BackToHome();
 };

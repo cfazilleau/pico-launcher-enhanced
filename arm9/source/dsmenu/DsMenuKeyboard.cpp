@@ -576,7 +576,7 @@ void DsMenuProcess::FinishKeyboard()
         _gameDataService.SaveAsync(&_ioTaskQueue);
         PlaySound(DsMenuSound::Select);
         Say(DsText::Done);
-        BackToHome();
+        OpenPage(Page::Home);
         return;
     }
     if (_input[0] == 0)
@@ -589,16 +589,15 @@ void DsMenuProcess::FinishKeyboard()
     strcpy(name, _input);
     strcat(name, GetInputExtension());
     bool isFolder = _operationToName == Operation::NewFolder || _library->GetEntry(_target).isFolder;
-    DsText error;
-    if (!FileOperations::IsAllowedName(name, isFolder, error))
+    if (!FileOperations::IsAllowedName(name, isFolder))
     {
         PlaySound(DsMenuSound::Refuse);
-        Say(error);
+        Say(DsText::ErrorBadName);
         return;
     }
     if (_operationToName == Operation::Rename && strcmp(name, _library->GetName(_target)) == 0)
     {
-        BackToHome();
+        OpenPage(Page::Home);
         return;
     }
     u32 folder = _target != GameLibrary::NO_ENTRY ? _library->GetEntry(_target).folder : _folder;

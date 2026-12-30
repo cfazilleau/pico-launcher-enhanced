@@ -19,7 +19,6 @@ struct GameTile
     ///        there is no title.
     char lines[3][LINE_LENGTH];
     bool hasIcon;
-    bool hasTitle;
     char gameCode[5];
 
     char path[256];

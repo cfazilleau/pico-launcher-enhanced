@@ -61,10 +61,10 @@ public:
     /// @param name At most GameSaveInfo::kMaxNameBytes long.
     virtual void SetSaveName(const char* fileName, u32 saveSlot, const char* name) = 0;
 
-    /// @brief The marks of one save. Those of slot 0 are the game's, as ToggleFavorite and
-    ///        ToggleCompleted set them. The caller should then save.
-    virtual void ToggleSaveFavorite(const char* fileName, u32 saveSlot, const char* gameCode = nullptr) = 0;
-    virtual void ToggleSaveCompleted(const char* fileName, u32 saveSlot, const char* gameCode = nullptr) = 0;
+    /// @brief The favorite or completed mark of an extra save. Those of slot 0 are the game's:
+    ///        ToggleFavorite and ToggleCompleted. The caller should then save.
+    virtual void ToggleSaveMark(const char* fileName, u32 saveSlot, bool isFavorite,
+        const char* gameCode = nullptr) = 0;
 
     /// @brief Forgets the name, date and marks of a deleted save. The marks of slot 0 stay,
     ///        since they are the game's. The caller should then save.

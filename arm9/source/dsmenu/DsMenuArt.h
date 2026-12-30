@@ -55,7 +55,7 @@ namespace DsMenuArt
     void Console(Canvas& canvas, int x, int y, bool filled);
     void Wireless(Canvas& canvas, int x, int y);
     void PictoChatLogo(Canvas& canvas, int x, int y);
-    void FolderIcon(Canvas& canvas, int x, int y, bool up);
+    void FolderIcon(Canvas& canvas, int x, int y);
     void SmallFolder(Canvas& canvas, int x, int y);
     void SaveCard(Canvas& canvas, int x, int y, const char* text);
     void EmptyCard(Canvas& canvas, int x, int y);

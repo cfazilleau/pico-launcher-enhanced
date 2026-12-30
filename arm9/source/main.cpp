@@ -17,7 +17,6 @@
 #include "dldiIpc.h"
 #include "fat/ff.h"
 #include "services/settings/JsonAppSettingsService.h"
-#include "App.h"
 #include "dsmenu/DsMenuProcess.h"
 #include "core/Environment.h"
 #include "rng/RandomGenerator.h"

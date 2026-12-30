@@ -12,7 +12,6 @@
 #include <libtwl/rtos/rtosIrq.h>
 #include <libtwl/sys/sysPower.h>
 #include "core/StringUtil.h"
-#include "App.h"
 #include "PicoLoaderProcess.h"
 #include "backlightIpc.h"
 #include "picoLoaderBootstrap.h"
@@ -317,7 +316,8 @@ void DsMenuProcess::UpdateLibrary()
         char selected[256] = "", folder[256] = "", saves[256] = "", target[256] = "";
         if (_library)
         {
-            u32 entry = GetSelectedEntry();
+            u32 entry;
+            GetRow(_row, entry);
             if (entry != GameLibrary::NO_ENTRY)
                 strcpy(selected, _library->GetPath(entry));
             if (_folder != GameLibrary::NO_ENTRY)
@@ -352,9 +352,13 @@ void DsMenuProcess::UpdateLibrary()
                 SelectPath(_pathToSelect);
             else if (oldRow >= GetFirstItemRow() && selected[0])
                 SelectPath(selected);
+            // the list behind open saves has to be in place too, since they come next to it
+            bool savesOpen = _savesOpen;
+            _savesOpen = false;
+            ScrollToSelection();
+            _savesOpen = savesOpen;
             if (_savesOpen)
                 OpenSaves(_savesGame);
-            ScrollToSelection();
             InvalidateHome();
             if (!fromIndex)
             {
@@ -450,7 +454,7 @@ void DsMenuProcess::Update()
             else
             {
                 PlaySound(DsMenuSound::Refuse);
-                BackToHome();
+                OpenPage(Page::Home);
                 Say(error);
             }
         }
@@ -756,11 +760,8 @@ void DsMenuProcess::UploadOverlay()
         dma_ntrCopy32(3, sPopupTiles, (vu8*)GFX_OBJ_MAIN + sizeof(sOverlayTiles), sizeof(sPopupTiles));
     _overlayChanged = false;
     _popupChanged = false;
-    // dma can't read the stack
-    static u16 sPalette[256] alignas(32);
-    memcpy(sPalette, _overlay.GetPaletteData(), sizeof(sPalette));
-    DC_FlushRange(sPalette, sizeof(sPalette));
-    dma_ntrCopy32(3, sPalette, GFX_PLTT_OBJ_MAIN, sizeof(sPalette));
+    DC_FlushRange(_overlay.GetPaletteData(), 512);
+    dma_ntrCopy32(3, _overlay.GetPaletteData(), GFX_PLTT_OBJ_MAIN, 512);
 }
 
 void DsMenuProcess::PlaySound(DsMenuSound sound)

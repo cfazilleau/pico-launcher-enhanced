@@ -8,8 +8,8 @@
 #include "FileOperations.h"
 
 #define PATH_LENGTH 256
-/// The file itself, its ten saves in both places, and three pictures.
-#define MAX_FILES   24
+/// The file itself, its ten saves in both places, three pictures and the cheats.
+#define MAX_FILES   25
 
 namespace
 {
@@ -96,8 +96,6 @@ namespace
             }
             char* oldSave = job.oldPaths[job.fileCount];
             char* newSave = job.newPaths[job.fileCount];
-            char newFolder[8];
-            strcpy(newFolder, subFolder);
             u32 newFolderLength = getFolderLength(newPath);
             u32 subLength = strlen(subFolder);
             // the extension stays as it is written
@@ -109,7 +107,7 @@ namespace
                 return DsText::ErrorNameTooLong;
             }
             memcpy(newSave, newPath, newFolderLength);
-            memcpy(newSave + newFolderLength, newFolder, subLength);
+            memcpy(newSave + newFolderLength, subFolder, subLength);
             memcpy(newSave + newFolderLength + subLength, newFileName, getBaseLength(newFileName));
             strcpy(newSave + newFolderLength + subLength + getBaseLength(newFileName), extension);
 
@@ -209,17 +207,12 @@ namespace
     }
 }
 
-bool FileOperations::IsAllowedName(const char* name, bool isFolder, DsText& error)
+bool FileOperations::IsAllowedName(const char* name, bool isFolder)
 {
     // names starting with _ or . are hidden, so the player would lose sight of it, and a
     // folder named saves holds the saves of the games next to it
-    if (!ThemeFolderRules::IsSafeName(name, false) || name[0] == '_' || name[0] == ' ' ||
-        (isFolder && strcasecmp(name, "saves") == 0))
-    {
-        error = DsText::ErrorBadName;
-        return false;
-    }
-    return true;
+    return ThemeFolderRules::IsSafeName(name, false) && name[0] != '_' && name[0] != ' ' &&
+        (!isFolder || strcasecmp(name, "saves") != 0);
 }
 
 DsText FileOperations::Rename(const Item& item, const char* newPath, bool withPictures)

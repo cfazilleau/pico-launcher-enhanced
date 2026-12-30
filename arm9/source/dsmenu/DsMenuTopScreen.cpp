@@ -1,6 +1,4 @@
 #include "common.h"
-#include <stdlib.h>
-#include <malloc.h>
 #include <math.h>
 #include <string.h>
 #include <nds/system.h>
@@ -12,13 +10,10 @@
 #include <libtwl/gfx/gfxPalette.h>
 #include "core/mini-printf.h"
 #include "core/StringUtil.h"
-#include "rtcIpc.h"
 #include "backlightIpc.h"
 #include "systemMenu/SystemGraphics.h"
 #include "DsMenuText.h"
 #include "DsMenuTopScreen.h"
-
-/// 128x128 in direct color, after the 256x192 of the drawing.
 
 /// The preview comes up from below the screen, and the clock and calendar move up for it.
 #define PREVIEW_Y           144
@@ -71,24 +66,7 @@ DsMenuTopScreen::DsMenuTopScreen()
     u32 length = PersonalData->nameLen > 10 ? 10 : PersonalData->nameLen;
     u32 position = 0;
     for (u32 i = 0; i < length; i++)
-    {
-        u32 letter = PersonalData->name[i];
-        if (letter < 0x80)
-        {
-            _userName[position++] = letter;
-        }
-        else if (letter < 0x800)
-        {
-            _userName[position++] = 0xC0 | (letter >> 6);
-            _userName[position++] = 0x80 | (letter & 0x3F);
-        }
-        else
-        {
-            _userName[position++] = 0xE0 | (letter >> 12);
-            _userName[position++] = 0x80 | ((letter >> 6) & 0x3F);
-            _userName[position++] = 0x80 | (letter & 0x3F);
-        }
-    }
+        position += EncodeUtf8(PersonalData->name[i], &_userName[position]);
     _userName[position] = 0;
 }
 
@@ -260,11 +238,8 @@ void DsMenuTopScreen::VBlank()
         dma_ntrCopy32(3, sSpriteTiles, GFX_OBJ_SUB, _previewChanged ? sizeof(sSpriteTiles) : STATUS_BAR_SIZE);
         _statusBarChanged = false;
         _previewChanged = false;
-        // dma can't read the stack
-        static u16 sPalette[256] alignas(32);
-        memcpy(sPalette, _sprites.GetPaletteData(), sizeof(sPalette));
-        DC_FlushRange(sPalette, sizeof(sPalette));
-        dma_ntrCopy32(3, sPalette, GFX_PLTT_OBJ_SUB, sizeof(sPalette));
+        DC_FlushRange(_sprites.GetPaletteData(), 512);
+        dma_ntrCopy32(3, _sprites.GetPaletteData(), GFX_PLTT_OBJ_SUB, 512);
     }
     // the clock and calendar move up while the preview comes in
     int scroll = CLOCK_TRAVEL - (_previewOffset * CLOCK_TRAVEL / PREVIEW_TRAVEL + 128) / 256;

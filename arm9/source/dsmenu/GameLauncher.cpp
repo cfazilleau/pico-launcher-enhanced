@@ -55,14 +55,14 @@ bool GameLauncher::Update(DsText& error)
 {
     if (!_taskDone)
         return true;
+    if (_refused)
+    {
+        _state = State::Idle;
+        error = _error;
+        return false;
+    }
     if (_state == State::Checking)
     {
-        if (_refused)
-        {
-            _state = State::Idle;
-            error = _error;
-            return false;
-        }
         Record();
         _taskDone = false;
         _state = State::Preparing;
@@ -75,12 +75,6 @@ bool GameLauncher::Update(DsText& error)
     }
     else if (_state == State::Preparing)
     {
-        if (_refused)
-        {
-            _state = State::Idle;
-            error = _error;
-            return false;
-        }
         _state = State::Ready;
     }
     return true;

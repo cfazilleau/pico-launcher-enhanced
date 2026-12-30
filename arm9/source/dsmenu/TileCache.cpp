@@ -5,6 +5,7 @@
 #include "romBrowser/FileInfo.h"
 #include "romBrowser/FileType/Nds/NdsFileType.h"
 #include "romBrowser/FileType/Nds/NdsInternalFileInfo.h"
+#include "DsMenuText.h"
 #include "TileCache.h"
 
 extern FATFS gFatFs;
@@ -100,7 +101,6 @@ void TileCache::Read(GameTile& tile)
     memset(tile.lines, 0, sizeof(tile.lines));
     memset(tile.gameCode, 0, sizeof(tile.gameCode));
     tile.hasIcon = false;
-    tile.hasTitle = false;
     StringUtil::Copy(tile.lines[0], fileName, GameTile::LINE_LENGTH);
     char* extension = strrchr(tile.lines[0], '.');
     if (extension)
@@ -152,7 +152,6 @@ void TileCache::SetTitle(GameTile& tile, const nds_banner_t& banner)
     if (title[0] == 0)
         return;
 
-    tile.hasTitle = true;
     memset(tile.lines, 0, sizeof(tile.lines));
     u32 line = 0;
     u32 length = 0;
@@ -172,24 +171,6 @@ void TileCache::SetTitle(GameTile& tile, const nds_banner_t& banner)
         }
         if (length + 4 > GameTile::LINE_LENGTH)
             continue;
-        char* text = &tile.lines[line][length];
-        if (letter < 0x80)
-        {
-            text[0] = letter;
-            length += 1;
-        }
-        else if (letter < 0x800)
-        {
-            text[0] = 0xC0 | (letter >> 6);
-            text[1] = 0x80 | (letter & 0x3F);
-            length += 2;
-        }
-        else
-        {
-            text[0] = 0xE0 | (letter >> 12);
-            text[1] = 0x80 | ((letter >> 6) & 0x3F);
-            text[2] = 0x80 | (letter & 0x3F);
-            length += 3;
-        }
+        length += EncodeUtf8(letter, &tile.lines[line][length]);
     }
 }

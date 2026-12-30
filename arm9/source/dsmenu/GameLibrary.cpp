@@ -10,7 +10,7 @@
 #include "GameLibrary.h"
 
 #define INDEX_PATH          "/_pico/dsmenu.idx"
-#define INDEX_MAGIC         0x314D5344 // DSM1
+#define INDEX_MAGIC         0x324D5344 // DSM2
 /// Paths longer than the loader takes can't be started, so they are left out.
 #define MAX_PATH_LENGTH     255
 #define MAX_ENTRIES         20000
@@ -42,7 +42,6 @@ struct IndexEntry
     u16 saveSlots;
     u8 isFolder;
     u8 isHidden;
-    u32 modified;
 };
 
 GameLibrary::~GameLibrary()
@@ -227,7 +226,6 @@ bool GameLibrary::ScanFolder(ScanJob& job, u32 folder, const char* path)
         entry->folder = folder;
         entry->isFolder = isFolder;
         entry->isHidden = isHidden;
-        entry->modified = ((u32)job.info.fdate << 16) | job.info.ftime;
         entry->fileRef = FastFileRef(job.directory.GetFatFsDirectory(), &job.info);
         entry->hasFileRef = true;
         if (!isFolder && job.fileTypes->GetFileType(name)->UsesLoaderSave())
@@ -259,21 +257,13 @@ bool GameLibrary::ScanFolder(ScanJob& job, u32 folder, const char* path)
 }
 
 /// Notes the saves in a folder on the games from firstGame on, which are all in one folder.
-bool GameLibrary::ScanSaves(ScanJob& job, u32 firstGame, const char* path)
+void GameLibrary::ScanSaves(ScanJob& job, u32 firstGame, const char* path)
 {
     if (job.directory.Open(path) != FR_OK)
-        return false;
-    bool result = true;
-    while (true)
+        return;
+    while (job.directory.Read(&job.info) == FR_OK && job.info.fname[0] != 0)
     {
-        if (job.directory.Read(&job.info) != FR_OK)
-        {
-            result = false;
-            break;
-        }
         const char* name = job.info.fname;
-        if (name[0] == 0)
-            break;
         u32 baseLength;
         int slot;
         if ((job.info.fattrib & AM_DIR) || (slot = ParseSaveFileName(name, baseLength)) < 0)
@@ -287,7 +277,6 @@ bool GameLibrary::ScanSaves(ScanJob& job, u32 firstGame, const char* path)
         }
     }
     job.directory.Close();
-    return result;
 }
 
 bool GameLibrary::ReadIndex(const char* root, bool withHidden)
@@ -336,7 +325,6 @@ bool GameLibrary::ReadIndex(const char* root, bool withHidden)
         entry.saveSlots = source->saveSlots;
         entry.isFolder = source->isFolder;
         entry.isHidden = source->isHidden;
-        entry.modified = source->modified;
         _count = i + 1;
     }
     return true;
@@ -352,7 +340,7 @@ void GameLibrary::WriteIndex(bool withHidden) const
     {
         const LibraryEntry& entry = _entries[i];
         entries[i] = { entry.pathOffset, entry.nameOffset, entry.folder, entry.saveSlots,
-            entry.isFolder, entry.isHidden, entry.modified };
+            entry.isFolder, entry.isHidden };
     }
     const auto file = std::make_unique<File>();
     IndexHeader header = { INDEX_MAGIC, withHidden, _count, _textLength };
@@ -376,8 +364,7 @@ bool GameLibrary::IsSameAs(const GameLibrary& other) const
     {
         if (_entries[i].saveSlots != other._entries[i].saveSlots ||
             _entries[i].isFolder != other._entries[i].isFolder ||
-            _entries[i].isHidden != other._entries[i].isHidden ||
-            _entries[i].modified != other._entries[i].modified)
+            _entries[i].isHidden != other._entries[i].isHidden)
         {
             return false;
         }

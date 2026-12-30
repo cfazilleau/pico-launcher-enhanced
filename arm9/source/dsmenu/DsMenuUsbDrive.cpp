@@ -31,17 +31,8 @@ void DsMenuProcess::OpenUsbDrive()
     if (_settingsChanged)
         SaveSettings();
     FinishSaving();
-    _usbWasConnected = false;
+    // the launcher starts over after a PC was there, so the counts are still at zero here
     _usbState = IPC_USB_STATE_WAITING;
-    _usbActivity = UsbActivity::Idle;
-    _usbFrames = 0;
-    _usbErrorFrames = 0;
-    _usbSeconds = 0;
-    _usbSpeed = 0;
-    _usbLastErrors = 0;
-    memset(_usbLastBlocks, 0, sizeof(_usbLastBlocks));
-    memset(_usbSecondBlocks, 0, sizeof(_usbSecondBlocks));
-    memset(_usbHistory, 0, sizeof(_usbHistory));
     memset(&_usbData, 0, sizeof(_usbData));
     _usbClusterBlocks = 0;
 

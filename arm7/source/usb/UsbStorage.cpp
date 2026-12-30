@@ -339,11 +339,6 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t block, uint32_t offset, void* bu
     return isRead ? (int32_t)size : -1;
 }
 
-bool tud_msc_is_writable_cb(uint8_t lun)
-{
-    return true;
-}
-
 int32_t tud_msc_write10_cb(uint8_t lun, uint32_t block, uint32_t offset, uint8_t* buffer, uint32_t size)
 {
     if (offset != 0 || size % BLOCK_SIZE != 0)
@@ -364,10 +359,7 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t block, uint32_t offset, uint8_t
 
 int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const command[16], void* buffer, uint16_t size)
 {
-    // SYNCHRONIZE CACHE: nothing is kept back here
-    if (command[0] == 0x35)
-        return 0;
-    // everything else a drive needs is answered by TinyUSB
-    tud_msc_set_sense(lun, SCSI_SENSE_ILLEGAL_REQUEST, 0x20, 0x00);
-    return -1;
+    // SYNCHRONIZE CACHE: nothing is kept back here. Everything else a drive needs is
+    // answered by TinyUSB, which also refuses what isn't known.
+    return command[0] == 0x35 ? 0 : -1;
 }

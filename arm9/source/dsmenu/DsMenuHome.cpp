@@ -150,13 +150,6 @@ DsMenuProcess::RowType DsMenuProcess::GetRow(int row, u32& entry) const
     return _itemCount == 0 && item == 0 ? RowType::Message : RowType::Apps;
 }
 
-u32 DsMenuProcess::GetSelectedEntry() const
-{
-    u32 entry;
-    GetRow(_row, entry);
-    return entry;
-}
-
 int DsMenuProcess::GetMaxScroll() const
 {
     return std::max(0, (GetRowCount() - 1 - 3) * ROW_HEIGHT);
@@ -449,7 +442,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
             case RowType::Folder:
             {
                 DsMenuArt::WideTile(_canvas, TILE_X, TILE_Y);
-                DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6, false);
+                DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6);
                 u32 games = _library->CountGamesIn(entry);
                 char text[32];
                 mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(games == 1 ? DsText::Game : DsText::Games));

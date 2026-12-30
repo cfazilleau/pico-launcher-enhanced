@@ -6,7 +6,6 @@
 #include "romBrowser/FileType/Nds/NdsFileType.h"
 #include "romBrowser/SaveFileName.h"
 #include "backlightIpc.h"
-#include "usbDriveIpc.h"
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
@@ -23,11 +22,6 @@
 static int GetSettingCount()
 {
     return usbDrive_isSupported() ? USB_DRIVE_ITEM + 1 : SETTING_COUNT;
-}
-
-void DsMenuProcess::BackToHome()
-{
-    OpenPage(Page::Home);
 }
 
 void DsMenuProcess::UpdatePage()
@@ -149,13 +143,9 @@ void DsMenuProcess::ShowItem()
 
 DsMenuProcess::Rect DsMenuProcess::GetPageSelection() const
 {
-    switch (_page)
-    {
-        case Page::File:
-            return { 14 + _item / 3 * 114, 78 + _item % 3 * 30, 114, 26 };
-        default:
-            return { 14, 23 + (_item - _itemScroll) * 24, 228, 26 };
-    }
+    if (_page == Page::File)
+        return { 14 + _item / 3 * 114, 78 + _item % 3 * 30, 114, 26 };
+    return { 14, 23 + (_item - _itemScroll) * 24, 228, 26 };
 }
 
 void DsMenuProcess::HandlePageKeys()
@@ -262,6 +252,8 @@ void DsMenuProcess::GoBack()
         {
             _cheatLevel--;
             _item = _cheatItems[_cheatLevel];
+            // this was how far the other list was scrolled
+            _itemScroll = 0;
             ShowItem();
             _pageChanged = true;
         }
@@ -272,13 +264,8 @@ void DsMenuProcess::GoBack()
     }
     else
     {
-        BackToHome();
+        OpenPage(Page::Home);
     }
-}
-
-static bool isIn(int x, int y, int left, int top, int width, int height)
-{
-    return x >= left && x < left + width && y >= top && y < top + height;
 }
 
 void DsMenuProcess::HandlePageDrag()
@@ -354,7 +341,8 @@ void DsMenuProcess::HandlePageTap(const Point& point)
         {
             for (int i = 0; i < FILE_MENU_COUNT; i++)
             {
-                if (isIn(x, y, 14 + i / 3 * 114, 78 + i % 3 * 30, 114, 26) && (_targetSlot < 0 || i % 3 != 2))
+                int left = 14 + i / 3 * 114, top = 78 + i % 3 * 30;
+                if (x >= left && x < left + 114 && y >= top && y < top + 26 && (_targetSlot < 0 || i % 3 != 2))
                 {
                     _item = i;
                     ActivateFileMenu();
@@ -450,9 +438,8 @@ void DsMenuProcess::ChangeSetting(int direction)
 void DsMenuProcess::CloseSettings()
 {
     if (_settingsChanged)
-        SaveSettings();
-    if (_settingsChanged)
     {
+        SaveSettings();
         _settingsChanged = false;
         _savesOpen = false;
         _savesGame = GameLibrary::NO_ENTRY;
@@ -467,7 +454,7 @@ void DsMenuProcess::CloseSettings()
             StartScan(false);
         }
     }
-    BackToHome();
+    OpenPage(Page::Home);
 }
 
 // ---------------- file menu ----------------
@@ -650,15 +637,25 @@ void DsMenuProcess::ActivateSaveMenu()
     }
 
     PlaySound(DsMenuSound::Select);
+    ToggleMark(_item == 3);
+}
+
+/// For the game or the save the file menu is open for. The main save's marks are the game's.
+void DsMenuProcess::ToggleMark(bool isFavorite)
+{
+    const char* name = _library->GetName(_target);
+    const char* path = _library->GetPath(_target);
     const GameTile* tile = _tileCache.Get(*_library, _target);
     const char* gameCode = tile && tile->gameCode[0] ? tile->gameCode : nullptr;
-    if (_item == 3)
-        _gameDataService.ToggleSaveFavorite(name, _targetSlot, gameCode);
+    if (_targetSlot > 0)
+        _gameDataService.ToggleSaveMark(name, _targetSlot, isFavorite, gameCode);
+    else if (isFavorite)
+        _gameDataService.ToggleFavorite(name, gameCode, path);
     else
-        _gameDataService.ToggleSaveCompleted(name, _targetSlot, gameCode);
+        _gameDataService.ToggleCompleted(name, gameCode, path);
     _gameDataService.SaveAsync(&_ioTaskQueue);
     _pageChanged = true;
-    // the main save's marks are the game's, which are on the top screen
+    // the preview on the top screen has the marks too, so draw it again
     _previewOutdated = true;
 }
 
@@ -719,21 +716,8 @@ void DsMenuProcess::ActivateFileMenu()
             break;
         case 3:
         case 4:
-        {
-            const char* gameCode = nullptr;
-            const GameTile* tile = _tileCache.Get(*_library, _target);
-            if (tile && tile->gameCode[0])
-                gameCode = tile->gameCode;
-            if (_item == 3)
-                _gameDataService.ToggleFavorite(_library->GetName(_target), gameCode, _library->GetPath(_target));
-            else
-                _gameDataService.ToggleCompleted(_library->GetName(_target), gameCode, _library->GetPath(_target));
-            _gameDataService.SaveAsync(&_ioTaskQueue);
-            _pageChanged = true;
-            // the preview on the top screen has the marks too, so draw it again
-            _previewOutdated = true;
+            ToggleMark(_item == 3);
             break;
-        }
         case 5:
             OpenQuestion(Question::Delete);
             break;
@@ -912,7 +896,7 @@ void DsMenuProcess::FinishOperation()
     _operation = Operation::None;
     if (operation == Operation::DeleteSave && _operationResult == DsText::Done)
     {
-        BackToHome();
+        OpenPage(Page::Home);
         _gameDataService.ClearSaveInfo(_library->GetName(_target), _targetSlot);
         _gameDataService.SaveAsync(&_ioTaskQueue);
         _library->RemoveSave(_target, _targetSlot);
@@ -931,7 +915,7 @@ void DsMenuProcess::FinishOperation()
     }
     _savesOpen = false;
     _savesGame = GameLibrary::NO_ENTRY;
-    BackToHome();
+    OpenPage(Page::Home);
     if (_operationResult != DsText::Done)
     {
         PlaySound(DsMenuSound::Refuse);
@@ -959,7 +943,18 @@ void DsMenuProcess::FinishOperation()
         if (_operationItem.isFolder)
             changed = _gameDataService.RenameFolder(_oldPath, _newPath);
         else if (!_sameNameElsewhere)
-            changed = _gameDataService.RenameEntry(oldName, strrchr(_newPath, '/') + 1, _newPath);
+        {
+            // the data goes by the file name, so what another game with the new name has stays
+            const char* newName = strrchr(_newPath, '/') + 1;
+            bool isTaken = false;
+            for (u32 i = 0; i < _library->GetCount(); i++)
+            {
+                isTaken |= !_library->GetEntry(i).isFolder && strcasecmp(_library->GetName(i), newName) == 0 &&
+                    strcasecmp(_library->GetPath(i), _oldPath) != 0;
+            }
+            if (!isTaken)
+                changed = _gameDataService.RenameEntry(oldName, newName, _newPath);
+        }
         if (strncasecmp(lastPath, _oldPath, oldLength) == 0 &&
             (lastPath[oldLength] == 0 || (_operationItem.isFolder && lastPath[oldLength] == '/')) &&
             strlen(_newPath) + strlen(lastPath + oldLength) < sizeof(_newPath))
@@ -1105,22 +1100,12 @@ void DsMenuProcess::TurnCheatsOff()
     if (!_cheats)
         return;
     PlaySound(DsMenuSound::Select);
-    DisableCheats(_cheats.get());
+    // a save without any choices left
+    SaveCheats none;
+    none.Clear(0);
+    none.Apply(0, _cheats.get());
     _cheatsChanged = true;
     _pageChanged = true;
-}
-
-void DsMenuProcess::DisableCheats(const CheatEntry* category)
-{
-    u32 count;
-    const CheatEntry* entries = category->GetSubEntries(count);
-    for (u32 i = 0; i < count; i++)
-    {
-        if (entries[i].IsCheatCategory())
-            DisableCheats(&entries[i]);
-        else
-            entries[i].SetIsCheatActive(false);
-    }
 }
 
 void DsMenuProcess::CloseCheats()
@@ -1150,7 +1135,7 @@ void DsMenuProcess::CloseCheats()
             return TaskResult<void>::Completed();
         });
     }
-    BackToHome();
+    OpenPage(Page::Home);
 }
 
 // ---------------- questions ----------------
@@ -1216,7 +1201,7 @@ void DsMenuProcess::AnswerQuestion(bool isYes)
         PlaySound(DsMenuSound::Cancel);
         // an app that couldn't start leaves an empty page
         if (_page == Page::Working || _page == Page::Starting)
-            BackToHome();
+            OpenPage(Page::Home);
         return;
     }
     PlaySound(DsMenuSound::Open);

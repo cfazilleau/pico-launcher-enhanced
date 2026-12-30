@@ -356,18 +356,12 @@ void DsMenuArt::PictoChatLogo(Canvas& canvas, int x, int y)
         canvas.Fill(x + bar[0], y + bar[1], bar[2], bar[3], INK);
 }
 
-void DsMenuArt::FolderIcon(Canvas& canvas, int x, int y, bool up)
+void DsMenuArt::FolderIcon(Canvas& canvas, int x, int y)
 {
     canvas.Fill(x + 2, y + 5, 12, 4, 0xD99A1C);
     canvas.Fill(x + 2, y + 8, 28, 19, 0xF3C04A);
     canvas.Box(x + 2, y + 8, 28, 19, 0x8A5C08);
     canvas.Fill(x + 4, y + 11, 24, 1, 0xFFE7A8);
-    if (up)
-    {
-        canvas.Fill(x + 14, y + 15, 4, 9, 0x8A5C08);
-        canvas.Fill(x + 12, y + 17, 8, 1, 0x8A5C08);
-        canvas.Fill(x + 13, y + 16, 6, 1, 0x8A5C08);
-    }
 }
 
 void DsMenuArt::SmallFolder(Canvas& canvas, int x, int y)

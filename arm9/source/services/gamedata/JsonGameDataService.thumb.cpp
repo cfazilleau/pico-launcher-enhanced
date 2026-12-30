@@ -379,35 +379,17 @@ void JsonGameDataService::SetSaveName(const char* fileName, u32 saveSlot, const 
     _version++;
 }
 
-void JsonGameDataService::ToggleSaveFavorite(const char* fileName, u32 saveSlot, const char* gameCode)
+void JsonGameDataService::ToggleSaveMark(const char* fileName, u32 saveSlot, bool isFavorite, const char* gameCode)
 {
+    // the marks of slot 0 are the game's own
     if (saveSlot == 0 || saveSlot > kMaxSaveSlot)
-    {
-        if (saveSlot == 0)
-            ToggleFavorite(fileName, gameCode);
         return;
-    }
     auto* entry = GetOrCreateEntry(fileName, gameCode);
     auto* gameSaves = entry ? GetOrCreateGameSaves(*entry) : nullptr;
     if (!gameSaves)
         return;
-    gameSaves->saves[saveSlot].favorite = !gameSaves->saves[saveSlot].favorite;
-    _version++;
-}
-
-void JsonGameDataService::ToggleSaveCompleted(const char* fileName, u32 saveSlot, const char* gameCode)
-{
-    if (saveSlot == 0 || saveSlot > kMaxSaveSlot)
-    {
-        if (saveSlot == 0)
-            ToggleCompleted(fileName, gameCode);
-        return;
-    }
-    auto* entry = GetOrCreateEntry(fileName, gameCode);
-    auto* gameSaves = entry ? GetOrCreateGameSaves(*entry) : nullptr;
-    if (!gameSaves)
-        return;
-    gameSaves->saves[saveSlot].completed = !gameSaves->saves[saveSlot].completed;
+    bool& mark = isFavorite ? gameSaves->saves[saveSlot].favorite : gameSaves->saves[saveSlot].completed;
+    mark = !mark;
     _version++;
 }
 

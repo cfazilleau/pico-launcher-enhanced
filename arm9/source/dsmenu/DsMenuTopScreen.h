@@ -14,8 +14,6 @@ public:
 
     void InitVram();
     void SetColors(const DsMenuColors& colors);
-    /// @brief Draws everything again, for another color or language.
-    void Invalidate() { _drawn = false; }
 
     /// @brief Shows the wide tile of a game below the clock, which moves up for it.
     void ShowPreview(const GameTile* tile, const char* fileName, bool isFavorite, bool isCompleted);

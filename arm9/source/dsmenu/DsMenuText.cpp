@@ -145,7 +145,6 @@ static const char* const sTexts[] =
     "Couldn't write to the card",
     "The folder isn't empty",
     "Another game uses this save too",
-    "Not enough memory",
     "Some files are still left",
 };
 static_assert(sizeof(sTexts) / sizeof(sTexts[0]) == (u32)DsText::Count);
@@ -153,4 +152,23 @@ static_assert(sizeof(sTexts) / sizeof(sTexts[0]) == (u32)DsText::Count);
 const char* GetDsText(DsText text)
 {
     return sTexts[(u32)text];
+}
+
+u32 EncodeUtf8(u32 letter, char* text)
+{
+    if (letter < 0x80)
+    {
+        text[0] = letter;
+        return 1;
+    }
+    if (letter < 0x800)
+    {
+        text[0] = 0xC0 | (letter >> 6);
+        text[1] = 0x80 | (letter & 0x3F);
+        return 2;
+    }
+    text[0] = 0xE0 | (letter >> 12);
+    text[1] = 0x80 | ((letter >> 6) & 0x3F);
+    text[2] = 0x80 | (letter & 0x3F);
+    return 3;
 }

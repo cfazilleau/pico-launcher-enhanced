@@ -19,7 +19,10 @@ enum class DsText
     Restart1, Restart2, PowerOff1, PowerOff2, PowerOff3, Starting, Cancel, Confirm, NoCheats, Done, NoGamePlayed, Reading, NoGames,
     Working, PlayedOnce, PlayedTimes, ErrorNeedsDsi, ErrorSaveName, ErrorFolderPath, ErrorReadGame,
     ErrorGameGone, ErrorNameTaken, ErrorSaveTaken, ErrorBadName, ErrorNameTooLong, ErrorProtected, ErrorIntoItself,
-    ErrorCard, ErrorNotEmpty, ErrorSharedSave, ErrorMemory, ErrorPartly, Count
+    ErrorCard, ErrorNotEmpty, ErrorSharedSave, ErrorPartly, Count
 };
 
 const char* GetDsText(DsText text);
+
+/// @brief Writes a letter as UTF-8, 1 to 3 bytes without a null after them, and returns how many.
+u32 EncodeUtf8(u32 letter, char* text);

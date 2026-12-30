@@ -20,4 +20,7 @@ struct usb_drive_data_t
     vu32 writtenBlocks;
     /// @brief How often the card failed to read or write.
     vu32 errorCount;
+    /// @brief The ARM9 writes its cache back in lines of 32 bytes, so nothing else may be in
+    ///        the last one.
+    u32 unused[7];
 };

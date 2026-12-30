@@ -22,8 +22,7 @@ namespace FileOperations
     };
 
     /// @brief Whether \p name can be given to a file or folder of the player.
-    /// @param error Why not, only set when this returns \c false.
-    bool IsAllowedName(const char* name, bool isFolder, DsText& error);
+    bool IsAllowedName(const char* name, bool isFolder);
 
     /// @brief Gives an item a new path, in the same folder or another one.
     /// @param withPictures Takes the player's own cover, icon and banner and the choice of

@@ -16,8 +16,6 @@ struct LibraryEntry
     u16 saveSlots;
     bool isFolder;
     bool isHidden;
-    /// @brief The date it was last written, the higher the later.
-    u32 modified;
     u32 nameHash;
     /// @brief Not set for a list that was read from the index, until the card is scanned.
     FastFileRef fileRef;
@@ -78,5 +76,5 @@ private:
     LibraryEntry* Add(const char* folderPath, const char* name);
     bool ReserveText(u32 length);
     bool ScanFolder(ScanJob& job, u32 folder, const char* path);
-    bool ScanSaves(ScanJob& job, u32 firstGame, const char* path);
+    void ScanSaves(ScanJob& job, u32 firstGame, const char* path);
 };
