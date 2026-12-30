@@ -65,7 +65,7 @@ Y on a game or folder in the list opens a menu to rename, move or delete a game 
 The keyboard is the one of the console's own menu: A types, B erases, Y goes to the next page of keys, with accents, Japanese letters or signs, and START goes to Confirm. On the page with Japanese letters, the keys on the left choose hiragana or katakana, and change the letter that was typed last: か to が, は to ぱ or つ to っ, and back. There is no conversion to kanji. The page with small faces is left out. Signs that a file name can't have are turned down.
 
 ## Settings
-They are kept in `/_pico/settings.json`, under `dsMenu`:
+The top screen says what the selected one does. They are kept in `/_pico/settings.json`, under `dsMenu`:
 
 | Setting | Key | Values |
 |---|---|---|

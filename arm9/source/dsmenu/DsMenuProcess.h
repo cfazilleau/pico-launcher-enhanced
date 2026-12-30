@@ -43,7 +43,7 @@ public:
 
 private:
     enum class Page { Home, Settings, Info, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
-    /// @brief The lines of the settings page.
+    /// @brief The lines of the settings page. The texts that describe them are in the same order.
     enum SettingItem
     {
         LAST_GAME_ITEM, APPS_ITEM, FOLDERS_ITEM, HIDDEN_FILES_ITEM, SORT_ITEM, SOUNDS_ITEM, LANGUAGE_ITEM,
@@ -147,6 +147,8 @@ private:
     /// @brief The game on the top screen below the clock, NO_ENTRY for none.
     u32 _previewGame = GameLibrary::NO_ENTRY;
     bool _settingsPreviewShown = false;
+    /// @brief The setting that is described there.
+    int _previewSetting = 0;
     bool _previewOutdated = false;
     int _savesTop = 0;
     int _savesRow = 0;
@@ -395,6 +397,7 @@ private:
     void ShowItem();
     void GoBack();
     static int GetSettingCount();
+    static DsText GetSettingName(int item);
     void DrawSettings();
     void ChangeSetting(int direction);
     void CloseSettings();

@@ -373,13 +373,19 @@ void DsMenuProcess::HandlePageTap(const Point& point)
 
 // ---------------- settings ----------------
 
-void DsMenuProcess::DrawSettings()
+DsText DsMenuProcess::GetSettingName(int item)
 {
-    static const DsText names[SETTING_COUNT] =
+    static const DsText names[] =
     {
         DsText::LastGame, DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds,
-        DsText::Language, DsText::Keyboard, DsText::Nickname, DsText::Color, DsText::ConsoleMessage
+        DsText::Language, DsText::Keyboard, DsText::Nickname, DsText::Color, DsText::ConsoleMessage, DsText::Info,
+        DsText::UsbDrive
     };
+    return names[item];
+}
+
+void DsMenuProcess::DrawSettings()
+{
     // each in its own language, to find the way back
     static const char* const languages[] =
         { nullptr, "日本語", "English", "Français", "Deutsch", "Italiano", "Español" };
@@ -410,7 +416,7 @@ void DsMenuProcess::DrawSettings()
         int y;
         if (!DrawListRow(i, y))
             continue;
-        _canvas.Text(24, y + 8, GetDsText(names[i]), DsMenuArt::INK);
+        _canvas.Text(24, y + 8, GetDsText(GetSettingName(i)), DsMenuArt::INK);
         // the name is typed on another page
         if (i != NICKNAME_ITEM)
             DsMenuArt::Arrow(_canvas, 149, y + 7, false, 0x888888);

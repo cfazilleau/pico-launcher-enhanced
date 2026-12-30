@@ -222,8 +222,13 @@ void DsMenuProcess::UpdatePreview()
     {
         game = GameLibrary::NO_ENTRY;
     }
-    if (game == _previewGame && isSettings == _settingsPreviewShown && !_previewOutdated)
+    // the name is typed on the page with the keyboard
+    int setting = _page == Page::Settings ? _item : _page == Page::Keyboard ? NICKNAME_ITEM : 0;
+    if (game == _previewGame && isSettings == _settingsPreviewShown && !_previewOutdated &&
+        (!isSettings || setting == _previewSetting))
+    {
         return;
+    }
 
     if (_page == Page::UsbDrive)
     {
@@ -231,12 +236,14 @@ void DsMenuProcess::UpdatePreview()
     }
     else if (_page == Page::Info)
     {
-        _topScreen.ShowSettingsPreview(GetDsText(DsText::Info), GetDsText(DsText::InfoTip1), GetDsText(DsText::InfoTip2));
+        _topScreen.ShowSettingsPreview(GetDsText(DsText::Info), GetDsText(DsText::InfoPageTip1),
+            GetDsText(DsText::InfoPageTip2));
     }
     else if (isSettings)
     {
-        _topScreen.ShowSettingsPreview(GetDsText(DsText::Settings), GetDsText(DsText::SettingsInfo1),
-            GetDsText(DsText::SettingsInfo2));
+        DsText tip = (DsText)((int)DsText::LastGameTip1 + setting * 2);
+        _topScreen.ShowSettingsPreview(GetDsText(GetSettingName(setting)), GetDsText(tip),
+            GetDsText((DsText)((int)tip + 1)));
     }
     else if (game == GameLibrary::NO_ENTRY)
     {
@@ -254,6 +261,7 @@ void DsMenuProcess::UpdatePreview()
     }
     _previewGame = game;
     _settingsPreviewShown = isSettings;
+    _previewSetting = setting;
     _previewOutdated = false;
 }
 
