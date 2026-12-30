@@ -1,15 +1,7 @@
 # Cheats
-Pico Launcher supports cheats from a `usrcheat.dat` file placed at `/_pico/usrcheat.dat`. The file stores the cheat codes, as well as which cheats are enabled. When a game is started which has cheats enabled, the enabled cheats are passed to Pico Loader.
+The launcher supports cheats from a `usrcheat.dat` file placed at `/_pico/usrcheat.dat`. When a game is started on a save with cheats enabled, these are passed to Pico Loader. The file is only read: which cheats are on is kept for each save, see [Cheats](/docs/DsMenu.md#cheats) of the home screen.
 
-## Usage
-To display the available cheats highlight a game in the rom browser and press Y to access the cheats panel.
-
-![Cheats panel](images/Cheats.png)
-
-### Controls
-- DPAD up/down: Scroll through the list of cheats.
-- L and R: Scroll quickly when there are many cheats.
-- A: Toggle a cheat on/off, or go into a cheat category.
-- B: Go up in the cheat hierarchy, or close the cheats panel when at the root.
-- Y: Close the cheats panel.
-- X: Disable all cheats.
+- X on a game or a save opens its cheats.
+- A turns a cheat on or off, or goes into a category.
+- B goes back up, or closes the cheats.
+- X turns all cheats off.

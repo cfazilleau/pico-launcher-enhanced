@@ -8,6 +8,4 @@ class alignas(32) NdsInternalFileInfo : public NdsBannerInternalFileInfo
 {
 public:
     explicit NdsInternalFileInfo(const FastFileRef& fastFileRef);
-
-    const nds_banner_t& GetBanner() const { return _banner; }
 };

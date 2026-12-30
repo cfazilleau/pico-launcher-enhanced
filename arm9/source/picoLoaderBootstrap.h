@@ -4,6 +4,8 @@
 pload_params_t* pload_getLoadParams();
 void pload_setBootDrive(PicoLoaderBootDrive bootDrive);
 void pload_setLauncherPath(const char* launcherPath);
+/// @brief The path the launcher was started from, or "" when it isn't known.
+const char* pload_getLauncherPath();
 void pload_setCheatData(const pload_cheats_t* cheatData);
 
 /// @brief Sets the language the next game starts in, see \see PicoLoaderGameLanguage.

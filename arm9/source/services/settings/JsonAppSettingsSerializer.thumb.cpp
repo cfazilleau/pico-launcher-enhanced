@@ -1,4 +1,5 @@
 #include "common.h"
+#include <algorithm>
 #include <memory>
 #include "json/ArduinoJson.h"
 #include "AppSettings.h"
@@ -8,7 +9,7 @@
 
 #pragma GCC optimize("Os")
 
-#define JSON_RESERVED_SIZE  2048
+#define JSON_RESERVED_SIZE  4096
 
 #define KEY_LANGUAGE                 "language"
 #define KEY_ROM_BROWSER_LAYOUT       "romBrowserLayout"
@@ -20,6 +21,19 @@
 #define KEY_SAVE_LOCATION            "saveLocation"
 #define KEY_LAUNCH_TRACKING          "launchTracking"
 #define KEY_EXIT_COMBO               "exitCombo"
+#define KEY_DS_MENU                  "dsMenu"
+#define KEY_DS_MENU_LAST_GAME        "lastGame"
+#define KEY_DS_MENU_APPS             "apps"
+#define KEY_DS_MENU_FOLDERS          "folders"
+#define KEY_DS_MENU_FOLDER           "folder"
+#define KEY_DS_MENU_HIDDEN_FILES     "hiddenFiles"
+#define KEY_DS_MENU_SORT             "sort"
+#define KEY_DS_MENU_SOUNDS           "sounds"
+#define KEY_DS_MENU_LANGUAGE         "language"
+#define KEY_DS_MENU_KEYBOARD         "keyboard"
+#define KEY_DS_MENU_NICKNAME         "nickname"
+#define KEY_DS_MENU_COLOR            "color"
+#define KEY_DS_MENU_NOTE             "consoleMessage"
 #define KEY_FILE_ASSOCIATIONS        "fileAssociations"
 #define KEY_FILE_ASSOCIATIONS_APPLICATION_PATH  "appPath"
 
@@ -219,6 +233,57 @@ static void serializeFileAssociations(DynamicJsonDocument& json, const AppSettin
     }
 }
 
+static const char* const sDsMenuApps[] = { "top", "bottom", "hidden" };
+static const char* const sDsMenuSorts[] = { "name", "recent" };
+static const char* const sDsMenuLanguages[] = { "console", "ja", "en", "fr", "de", "it", "es" };
+static const char* const sDsMenuKeyboards[] = { "auto", "qwerty", "azerty", "qwertz", "kana" };
+
+/// @brief The value whose name in the settings file is \p text, or \p fallback.
+template <typename T, u32 N>
+static T parseName(const char* text, const char* const (&names)[N], T fallback)
+{
+    static_assert(N == (u32)T::Count);
+    for (u32 i = 0; text && i < N; i++)
+    {
+        if (!strcasecmp(text, names[i]))
+            return (T)i;
+    }
+    return fallback;
+}
+
+static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsMenu)
+{
+    auto jsonDsMenu = json[KEY_DS_MENU].to<JsonObject>();
+    jsonDsMenu[KEY_DS_MENU_LAST_GAME] = dsMenu.showLastGame;
+    jsonDsMenu[KEY_DS_MENU_APPS] = sDsMenuApps[(u32)dsMenu.appsPosition];
+    jsonDsMenu[KEY_DS_MENU_FOLDERS] = dsMenu.showFolders;
+    jsonDsMenu[KEY_DS_MENU_FOLDER] = dsMenu.folder.GetString();
+    jsonDsMenu[KEY_DS_MENU_HIDDEN_FILES] = dsMenu.showHiddenFiles;
+    jsonDsMenu[KEY_DS_MENU_SORT] = sDsMenuSorts[(u32)dsMenu.sort];
+    jsonDsMenu[KEY_DS_MENU_SOUNDS] = dsMenu.sounds;
+    jsonDsMenu[KEY_DS_MENU_LANGUAGE] = sDsMenuLanguages[(u32)dsMenu.language];
+    jsonDsMenu[KEY_DS_MENU_KEYBOARD] = sDsMenuKeyboards[(u32)dsMenu.keyboard];
+    jsonDsMenu[KEY_DS_MENU_NICKNAME] = dsMenu.nickname.GetString();
+    jsonDsMenu[KEY_DS_MENU_COLOR] = dsMenu.color;
+    jsonDsMenu[KEY_DS_MENU_NOTE] = dsMenu.showSystemMenuNote;
+}
+
+static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
+{
+    dsMenu.showLastGame = json[KEY_DS_MENU_LAST_GAME] | dsMenu.showLastGame;
+    dsMenu.appsPosition = parseName(json[KEY_DS_MENU_APPS].as<const char*>(), sDsMenuApps, dsMenu.appsPosition);
+    dsMenu.showFolders = json[KEY_DS_MENU_FOLDERS] | dsMenu.showFolders;
+    dsMenu.folder = json[KEY_DS_MENU_FOLDER] | dsMenu.folder.GetString();
+    dsMenu.showHiddenFiles = json[KEY_DS_MENU_HIDDEN_FILES] | dsMenu.showHiddenFiles;
+    dsMenu.sort = parseName(json[KEY_DS_MENU_SORT].as<const char*>(), sDsMenuSorts, dsMenu.sort);
+    dsMenu.sounds = json[KEY_DS_MENU_SOUNDS] | dsMenu.sounds;
+    dsMenu.language = parseName(json[KEY_DS_MENU_LANGUAGE].as<const char*>(), sDsMenuLanguages, dsMenu.language);
+    dsMenu.keyboard = parseName(json[KEY_DS_MENU_KEYBOARD].as<const char*>(), sDsMenuKeyboards, dsMenu.keyboard);
+    dsMenu.nickname = json[KEY_DS_MENU_NICKNAME] | dsMenu.nickname.GetString();
+    dsMenu.color = std::clamp(json[KEY_DS_MENU_COLOR] | dsMenu.color, -1, 15);
+    dsMenu.showSystemMenuNote = json[KEY_DS_MENU_NOTE] | dsMenu.showSystemMenuNote;
+}
+
 static std::unique_ptr<u8[]> writeJson(const AppSettings* appSettings, u32& length)
 {
     DynamicJsonDocument json(JSON_RESERVED_SIZE);
@@ -236,6 +301,7 @@ static std::unique_ptr<u8[]> writeJson(const AppSettings* appSettings, u32& leng
     // written back as it was read, a typo included, and left out when there was none
     if (appSettings->exitCombo.GetString()[0] != 0)
         json[KEY_EXIT_COMBO] = appSettings->exitCombo.GetString();
+    serializeDsMenu(json, appSettings->dsMenu);
     serializeFileAssociations(json, appSettings);
 
     u32 outputSize = measureJsonPretty(json);
@@ -308,6 +374,8 @@ static void readJson(AppSettings* appSettings, const JsonDocument& json)
         appSettings->exitCombo = exitCombo;
     else
         formatExitCombo(appSettings->exitComboKeys, appSettings->exitCombo);
+
+    readDsMenu(appSettings->dsMenu, json[KEY_DS_MENU]);
 
     tryParseFileAssociations(json[KEY_FILE_ASSOCIATIONS], appSettings);
 }

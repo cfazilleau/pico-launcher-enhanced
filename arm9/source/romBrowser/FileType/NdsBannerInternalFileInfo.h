@@ -12,6 +12,7 @@ public:
     const char* GetGameCode() const override;
     const char16_t* GetGameTitle() const override;
     bool HasBanner() const { return _hasBanner; }
+    const nds_banner_t& GetBanner() const { return _banner; }
 
 protected:
     bool _hasBanner = false;

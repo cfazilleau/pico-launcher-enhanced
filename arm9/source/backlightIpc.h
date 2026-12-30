@@ -16,3 +16,13 @@ void backlight_init();
 ///        until the ARM7 has answered, so nothing is hidden by mistake; false
 ///        on the original DS, the DSi, and a 3DS running in DSi mode.
 bool backlight_hasLevels();
+
+/// @brief Asks the ARM7 to look at the battery again. The answer comes a frame
+///        later, see battery_isLow.
+void battery_update();
+
+/// @brief Whether the battery is low, as of the last battery_update.
+bool battery_isLow();
+
+/// @brief Turns the console off.
+void power_turnOff();

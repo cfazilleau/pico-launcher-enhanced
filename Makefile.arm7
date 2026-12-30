@@ -13,8 +13,8 @@ ARM_NONE_EABI_PATH	?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin/
 # Source code paths
 # -----------------
 
-SOURCEDIRS	:= arm7/source common
-INCLUDEDIRS	:= arm7/source common
+SOURCEDIRS	:= arm7/source common libs/dspico-usb
+INCLUDEDIRS	:= arm7/source common arm7/source/usb libs/tinyusb/src libs/dspico-usb
 BINDIRS		:=
 
 # Defines passed to all files
@@ -68,6 +68,9 @@ endif
 
 SOURCES_S	:= $(shell find -L $(SOURCEDIRS) -name "*.s")
 SOURCES_C	:= $(shell find -L $(SOURCEDIRS) -name "*.c")
+# only the parts of TinyUSB that a USB drive needs
+SOURCES_C	+= $(addprefix libs/tinyusb/src/,tusb.c common/tusb_fifo.c device/usbd.c \
+		   device/usbd_control.c class/msc/msc_device.c)
 SOURCES_CPP	:= $(shell find -L $(SOURCEDIRS) -name "*.cpp")
 
 # Compiler and linker flags

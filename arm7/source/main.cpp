@@ -23,6 +23,7 @@
 #include "logger/NullLogger.h"
 #include "logger/ThreadSafeLogger.h"
 #include "picoLoaderBootstrap.h"
+#include "systemMenu/SystemMenu.h"
 #include "sharedMemory.h"
 #include "ipcChannels.h"
 #include "ipcServices/DsiSdIpcService.h"
@@ -33,6 +34,7 @@
 #include "Arm7State.h"
 #include "mmc/tmio.h"
 #include "touchScreen.h"
+#include "usb/UsbStorage.h"
 
 static NocashOutputStream sNocashOutputStream;
 static PlainLogger sPlainLogger = PlainLogger(LogLevel::All, std::unique_ptr<IOutputStream>(&sNocashOutputStream));
@@ -171,16 +173,23 @@ static void vcountIrq(u32 irqMask)
     rtos_signalEvent(&sVCountEvent);
 }
 
-/// @brief Set when the ARM9 asked whether this console has backlight levels;
-///        answered from the main thread like the level itself, since the PMIC
-///        shares the SPI bus with the touch screen.
-static volatile u8 sBacklightAskPending = 0;
+/// @brief Set when the ARM9 asked whether this console has backlight levels and
+///        a low battery; answered from the main thread like the level itself,
+///        since the PMIC shares the SPI bus with the touch screen.
+static volatile u8 sPmicAskPending = 0;
+/// @brief Set when the ARM9 asked to turn the console off.
+static volatile u8 sPowerOffPending = 0;
 
 static void backlightIpcHandler(u32 channel, u32 data, void* arg)
 {
-    if (data & IPC_PMIC_ASK_LEVELS)
+    if (data & IPC_PMIC_ASK_STATE)
     {
-        sBacklightAskPending = 1;
+        sPmicAskPending = 1;
+        return;
+    }
+    if (data & IPC_PMIC_POWER_OFF)
+    {
+        sPowerOffPending = 1;
         return;
     }
     sPendingBacklight = (data & PMIC_BACKLIGHT_MASK) + 1;
@@ -188,10 +197,18 @@ static void backlightIpcHandler(u32 channel, u32 data, void* arg)
 
 static void applyPendingBacklight()
 {
-    if (mem_swapByte(0, &sBacklightAskPending) != 0)
+    if (mem_swapByte(0, &sPmicAskPending) != 0)
     {
         // the same test the level write relies on below
-        ipc_sendFifoMessage(IPC_CHANNEL_PMIC, hasPmicBacklightLevels() ? 1 : 0);
+        u32 state = hasPmicBacklightLevels() ? IPC_PMIC_STATE_HAS_LEVELS : 0;
+        if (pmic_isBatteryLow())
+            state |= IPC_PMIC_STATE_BATTERY_LOW;
+        ipc_sendFifoMessage(IPC_CHANNEL_PMIC, state);
+    }
+    if (mem_swapByte(0, &sPowerOffPending) != 0)
+    {
+        sExitMode = ExitMode::PowerOff;
+        sState = Arm7State::ExitRequested;
     }
     u8 pending = mem_swapByte(0, &sPendingBacklight);
     if (pending != 0)
@@ -290,8 +307,10 @@ static void initializeArm7()
         sDsiSdIpcService.Start();
     }
 
+    usbStorage_init();
     sDldiIpcService.Start();
     pload_init();
+    systemMenu_init();
 
     snd_setMasterVolume(127);
     snd_setMasterEnable(true);
@@ -352,6 +371,7 @@ static bool performExit(ExitMode exitMode)
         }
         case ExitMode::PicoLoader:
         {
+            usbStorage_shutDown();
             pload_start();
             break;
         }
@@ -400,7 +420,11 @@ int main()
         }
         SHARED_KEY_XY = keys;
         applyPendingBacklight();
-        checkLidSleep();
+        systemMenu_update();
+        usbStorage_update();
+        // asleep it would leave the PC without its drive
+        if (!usbStorage_isActive())
+            checkLidSleep();
         updateArm7();
     }
 

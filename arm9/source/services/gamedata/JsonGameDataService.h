@@ -19,17 +19,23 @@ public:
         const char* fullPath, const char* lastPlayedDateTime) override;
     bool SetSaveSlot(const char* fileName, u32 saveSlot, const char* gameCode = nullptr) override;
     const GameSaveInfo* GetSaveInfo(const char* fileName, u32 saveSlot) const override;
+    void SetSaveName(const char* fileName, u32 saveSlot, const char* name) override;
+    void ToggleSaveMark(const char* fileName, u32 saveSlot, bool isFavorite, const char* gameCode = nullptr) override;
+    void ClearSaveInfo(const char* fileName, u32 saveSlot) override;
     bool RecordSaveLaunch(const char* fileName, u32 saveSlot, bool newSave,
         const char* lastPlayedDateTime, const char* gameCode = nullptr) override;
     bool SetGameLanguage(const char* fileName, PicoLoaderGameLanguage gameLanguage,
         const char* gameCode = nullptr) override;
     void RemoveEntry(const char* fileName) override;
+    bool RenameEntry(const char* fileName, const char* newFileName, const char* newPath) override;
+    bool RenameFolder(const char* oldFolder, const char* newFolder) override;
     bool CloseOpenSession(u32 playSeconds) override;
     u32 GetEntryCount() const override { return _entryCount; }
     const GameDataEntry& GetEntryByIndex(u32 index) const override { return _entries[index]; }
     u32 GetVersion() const override { return _version; }
     void SaveAsync(TaskQueueBase* ioTaskQueue) override;
     void SavePendingAsync(TaskQueueBase* ioTaskQueue) override;
+    void Reload() override;
 
 private:
     /// @brief The saves of one game. Kept out of GameDataEntry because few games

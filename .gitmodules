@@ -1,3 +1,7 @@
 [submodule "libs/libtwl"]
 	path = libs/libtwl
 	url = https://github.com/Gericom/libtwl.git
+[submodule "libs/tinyusb"]
+	path = libs/tinyusb
+	url = https://github.com/hathach/tinyusb.git
+	shallow = true

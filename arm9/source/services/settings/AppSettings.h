@@ -2,6 +2,7 @@
 #include <memory>
 #include "core/String.h"
 #include "RomBrowserDisplaySettings.h"
+#include "DsMenuSettings.h"
 #include "SaveLocation.h"
 #include "FileAssociation.h"
 
@@ -27,6 +28,7 @@ public:
     String<char, EXIT_COMBO_MAX_LENGTH> exitCombo = "";
     u16 exitComboKeys = 0;
     RomBrowserDisplaySettings romBrowserDisplaySettings;
+    DsMenuSettings dsMenu;
 
     std::unique_ptr<FileAssociation[]> fileAssociations;
     u32 numberOfFileAssociations = 0;

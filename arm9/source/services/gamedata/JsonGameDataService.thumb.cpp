@@ -34,9 +34,9 @@
 
 // The load hands ArduinoJson one game at a time (see GameDataJson.h). Strings
 // are linked, not copied, so a game costs a slot for each member: its own, those
-// of its "saves", and the two of each save.
+// of its "saves", and the four of each save.
 #define GAME_JSON_SIZE (JSON_OBJECT_SIZE(11) + JSON_OBJECT_SIZE(IGameDataService::kMaxSaveSlot + 1) + \
-    (IGameDataService::kMaxSaveSlot + 1) * JSON_OBJECT_SIZE(2))
+    (IGameDataService::kMaxSaveSlot + 1) * JSON_OBJECT_SIZE(4))
 // free entries kept for games first marked or launched in this session
 #define ENTRY_HEADROOM            16
 // the same for games whose saves get a name or a date
@@ -48,7 +48,8 @@ static_assert(sizeof(sSaveKeys) / sizeof(sSaveKeys[0]) == IGameDataService::kMax
 
 static bool isEmpty(const GameSaveInfo& save)
 {
-    return save.name.GetString()[0] == 0 && save.lastPlayed.GetString()[0] == 0;
+    return save.name.GetString()[0] == 0 && save.lastPlayed.GetString()[0] == 0 &&
+        !save.favorite && !save.completed;
 }
 
 // A file name at or over the storage limit would be silently truncated into a
@@ -366,6 +367,40 @@ const GameSaveInfo* JsonGameDataService::GetSaveInfo(const char* fileName, u32 s
     return gameSaves ? &gameSaves->saves[saveSlot] : nullptr;
 }
 
+void JsonGameDataService::SetSaveName(const char* fileName, u32 saveSlot, const char* name)
+{
+    if (saveSlot > kMaxSaveSlot || (!name[0] && !GetSaveInfo(fileName, saveSlot)))
+        return;
+    auto* entry = GetOrCreateEntry(fileName, nullptr);
+    auto* gameSaves = entry ? GetOrCreateGameSaves(*entry) : nullptr;
+    if (!gameSaves)
+        return;
+    gameSaves->saves[saveSlot].name = name;
+    _version++;
+}
+
+void JsonGameDataService::ToggleSaveMark(const char* fileName, u32 saveSlot, bool isFavorite, const char* gameCode)
+{
+    // the marks of slot 0 are the game's own
+    if (saveSlot == 0 || saveSlot > kMaxSaveSlot)
+        return;
+    auto* entry = GetOrCreateEntry(fileName, gameCode);
+    auto* gameSaves = entry ? GetOrCreateGameSaves(*entry) : nullptr;
+    if (!gameSaves)
+        return;
+    bool& mark = isFavorite ? gameSaves->saves[saveSlot].favorite : gameSaves->saves[saveSlot].completed;
+    mark = !mark;
+    _version++;
+}
+
+void JsonGameDataService::ClearSaveInfo(const char* fileName, u32 saveSlot)
+{
+    if (!GetSaveInfo(fileName, saveSlot))
+        return;
+    _gameSaves[Find(fileName)->gameSavesIndex].saves[saveSlot] = GameSaveInfo();
+    _version++;
+}
+
 bool JsonGameDataService::RecordSaveLaunch(const char* fileName, u32 saveSlot, bool newSave,
     const char* lastPlayedDateTime, const char* gameCode)
 {
@@ -436,6 +471,46 @@ void JsonGameDataService::RemoveEntry(const char* fileName)
     // the last entry moved into the freed place
     FillIndex();
     _version++;
+}
+
+bool JsonGameDataService::RenameEntry(const char* fileName, const char* newFileName, const char* newPath)
+{
+    if (!Find(fileName) || !isStorableFileName(newFileName))
+        return false;
+    if (strcasecmp(fileName, newFileName) != 0)
+        RemoveEntry(newFileName);
+    // looked up after the removal, which can move it
+    GameDataEntry* entry = Find(fileName);
+    entry->fileName = newFileName;
+    if (entry->path.GetString()[0] != 0)
+        entry->path = newPath;
+    FillIndex();
+    _version++;
+    return true;
+}
+
+bool JsonGameDataService::RenameFolder(const char* oldFolder, const char* newFolder)
+{
+    u32 oldLength = strlen(oldFolder);
+    u32 newLength = strlen(newFolder);
+    bool changed = false;
+    for (u32 i = 0; i < _entryCount; i++)
+    {
+        const char* path = _entries[i].path;
+        if (strncasecmp(path, oldFolder, oldLength) != 0 || path[oldLength] != '/')
+            continue;
+        const char* rest = path + oldLength;
+        char newPath[256];
+        if (newLength + strlen(rest) + 1 > sizeof(newPath))
+            continue;
+        strcpy(newPath, newFolder);
+        strcpy(newPath + newLength, rest);
+        _entries[i].path = (const char*)newPath;
+        changed = true;
+    }
+    if (changed)
+        _version++;
+    return changed;
 }
 
 // a multiple of the sector size, so FatFs writes each full chunk to the card
@@ -566,6 +641,8 @@ void JsonGameDataService::SaveAsync(TaskQueueBase* ioTaskQueue)
                 writer.BeginObject();
                 string(KEY_SAVE_NAME, save.name.GetString());
                 string(KEY_LAST_PLAYED, save.lastPlayed.GetString());
+                flag(KEY_FAVORITE, save.favorite);
+                flag(KEY_COMPLETED, save.completed);
                 writer.EndObject();
             }
             writer.EndObject();
@@ -663,6 +740,15 @@ void JsonGameDataService::SavePendingAsync(TaskQueueBase* ioTaskQueue)
 {
     if (_savePending && !_saveInFlight)
         SaveAsync(ioTaskQueue);
+}
+
+void JsonGameDataService::Reload()
+{
+    DropLoadedData();
+    _loadFailed = false;
+    _savePending = false;
+    _version++;
+    Load();
 }
 
 void JsonGameDataService::Load()
@@ -807,6 +893,8 @@ void JsonGameDataService::Load()
                 save.name = name;
             if (strlen(lastPlayed) <= GameSaveInfo::kDateLength)
                 save.lastPlayed = lastPlayed;
+            save.favorite = saveJson.value()[KEY_FAVORITE] | false;
+            save.completed = saveJson.value()[KEY_COMPLETED] | false;
             if (!isEmpty(save))
             {
                 auto* gameSaves = GetOrCreateGameSaves(*entry);

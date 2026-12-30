@@ -17,4 +17,6 @@ public:
     {
         _serializer.Serialize(&_appSettings, _filePath);
     }
+
+    void Reload() override;
 };

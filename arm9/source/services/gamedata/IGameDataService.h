@@ -52,9 +52,23 @@ public:
     ///        store. Returns true when it wrote (the caller should then save).
     virtual bool SetSaveSlot(const char* fileName, u32 saveSlot, const char* gameCode = nullptr) = 0;
 
-    /// @brief The name and last start of one of the game's saves, or nullptr when
-    ///        none of its saves has either. Valid until the next mutation.
+    /// @brief The name, last start and marks of one of the game's saves, or nullptr when
+    ///        none of its saves has any. Valid until the next mutation.
     virtual const GameSaveInfo* GetSaveInfo(const char* fileName, u32 saveSlot) const = 0;
+
+    /// @brief Names one of the game's saves, or takes its name away with "". It is only
+    ///        shown, the file keeps its own. The caller should then save.
+    /// @param name At most GameSaveInfo::kMaxNameBytes long.
+    virtual void SetSaveName(const char* fileName, u32 saveSlot, const char* name) = 0;
+
+    /// @brief The favorite or completed mark of an extra save. Those of slot 0 are the game's:
+    ///        ToggleFavorite and ToggleCompleted. The caller should then save.
+    virtual void ToggleSaveMark(const char* fileName, u32 saveSlot, bool isFavorite,
+        const char* gameCode = nullptr) = 0;
+
+    /// @brief Forgets the name, date and marks of a deleted save. The marks of slot 0 stay,
+    ///        since they are the game's. The caller should then save.
+    virtual void ClearSaveInfo(const char* fileName, u32 saveSlot) = 0;
 
     /// @brief Notes the save a game is starting on. Call it before SetSaveSlot and
     ///        RecordLaunch: the first time a game's saves get dates, the save of the
@@ -74,6 +88,18 @@ public:
     /// @brief Drops the entry for a deleted rom file. By file name, matching how
     ///        marks are stored.
     virtual void RemoveEntry(const char* fileName) = 0;
+
+    /// @brief Moves the entry of a renamed or moved rom file along with it, with
+    ///        all its marks, times and saves. An entry left over from another file
+    ///        with the new name is dropped.
+    /// @param newPath The full path the file has now.
+    /// @return True when it wrote (the caller should then save).
+    virtual bool RenameEntry(const char* fileName, const char* newFileName, const char* newPath) = 0;
+
+    /// @brief Changes the start of the stored paths, for a renamed or moved folder.
+    /// @param oldFolder The path the folder had, without a slash at the end.
+    /// @return True when it wrote (the caller should then save).
+    virtual bool RenameFolder(const char* oldFolder, const char* newFolder) = 0;
 
     /// @brief Closes the session opened by the last RecordLaunch and credits its
     ///        game with \p playSeconds, which is 0 after a power-off.
@@ -100,6 +126,10 @@ public:
     /// @brief Starts the save SaveAsync left waiting, once the one before it is
     ///        written. Called every frame, and before the launcher exits.
     virtual void SavePendingAsync(TaskQueueBase* ioTaskQueue) = 0;
+
+    /// @brief Reads the file again, after something else had the card. Not while a save is
+    ///        being written.
+    virtual void Reload() = 0;
 
     /// @brief The highest save slot. One digit after .sav, so the save names
     ///        stay .sav1 to .sav9.

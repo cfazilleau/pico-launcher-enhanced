@@ -2,12 +2,8 @@
 #include "core/di.h"
 #include "services/settings/JsonAppSettingsService.h"
 #include "services/gamedata/JsonGameDataService.h"
-#include "bgm/AudioStreamPlayer.h"
-#include "bgm/IBgmService.h"
-#include "bgm/BgmService.h"
-#include "App.h"
 #include "PicoLoaderProcess.h"
-#include "settings/SettingsProcess.h"
+#include "dsmenu/DsMenuProcess.h"
 #include "ProcessFactory.h"
 
 namespace di = boost::di;
@@ -27,8 +23,6 @@ public:
 
 static auto diConfig = [] { return di::make_injector<injected_and_bound>(
     di::bind<RandomGenerator>().to((RandomGenerator&)*gRandomGenerator),
-    di::bind<IAudioStreamPlayer>().to<AudioStreamPlayer>(),
-    di::bind<IBgmService>().in(di::singleton).to<BgmService>(),
     di::bind<>().to((const char*)"/_pico/settings.json"),
     di::bind<IAppSettingsService>().in(di::singleton).to<JsonAppSettingsService>(),
     di::bind<IGameDataService>().in(di::singleton).to<JsonGameDataService>()
@@ -36,6 +30,5 @@ static auto diConfig = [] { return di::make_injector<injected_and_bound>(
 
 #define REGISTER_PROCESS(name)  template <> std::unique_ptr<IProcess> ProcessFactory::Construct<name>() { return diConfig().create<std::unique_ptr<name>>(); }
 
-REGISTER_PROCESS(App);
 REGISTER_PROCESS(PicoLoaderProcess);
-REGISTER_PROCESS(SettingsProcess);
+REGISTER_PROCESS(DsMenuProcess);
