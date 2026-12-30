@@ -18,7 +18,7 @@ enum class DsText
     Games, Folder, DeleteGame1, DeleteGame2, DeleteGameOnly, DeleteFolder1, DeleteFolder2, DeleteSave1, DeleteSave2, YesHint, CancelHint,
     Restart1, Restart2, PowerOff1, PowerOff2, PowerOff3, Starting, Cancel, Confirm, NoCheats, Done, NoGamePlayed, Reading, NoGames,
     Working, PlayedOnce, PlayedTimes, ErrorNeedsDsi, ErrorSaveName, ErrorFolderPath, ErrorReadGame,
-    ErrorGameGone, ErrorNameTaken, ErrorBadName, ErrorNameTooLong, ErrorProtected, ErrorIntoItself,
+    ErrorGameGone, ErrorNameTaken, ErrorSaveTaken, ErrorBadName, ErrorNameTooLong, ErrorProtected, ErrorIntoItself,
     ErrorCard, ErrorNotEmpty, ErrorSharedSave, ErrorMemory, ErrorPartly, Count
 };
 

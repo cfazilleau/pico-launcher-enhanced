@@ -28,7 +28,8 @@ namespace FileOperations
     /// @brief Gives an item a new path, in the same folder or another one.
     /// @param withPictures Takes the player's own cover, icon and banner and the choice of
     ///        cheats along, which go by the file name.
-    /// @return \c DsText::Done, or what went wrong. Then all is as it was.
+    /// @return \c DsText::Done, or what went wrong. Then all is as it was. A game also doesn't
+    ///         get a name that a save there already has, since it would start on that save.
     DsText Rename(const Item& item, const char* newPath, bool withPictures);
 
     /// @brief Deletes a game with its saves, or a folder with nothing in it.

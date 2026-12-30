@@ -137,6 +137,7 @@ static const char* const sTexts[] =
     "Couldn't read the game",
     "The game is no longer there",
     "This name is already taken",
+    "A save already has this name",
     "This name can't be used",
     "This name is too long",
     "The launcher needs this file",

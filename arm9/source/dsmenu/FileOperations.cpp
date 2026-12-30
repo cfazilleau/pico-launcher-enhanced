@@ -1,6 +1,7 @@
 #include "common.h"
 #include <memory>
 #include <string.h>
+#include "core/StringUtil.h"
 #include "fat/Directory.h"
 #include "romBrowser/SaveFileName.h"
 #include "settings/ThemeFolderRules.h"
@@ -124,6 +125,56 @@ namespace
         return result == FR_OK ? DsText::Done : DsText::ErrorCard;
     }
 
+    /// Looks for a save that goes by the new name already, left by a game that is gone or of
+    /// one that is there. The loader goes by the name alone and would use it.
+    /// \param subFolder "" for next to the game, or "saves/".
+    DsText checkNoSave(Job& job, const char* newPath, const char* subFolder)
+    {
+        u32 folderLength = getFolderLength(newPath);
+        const char* newFileName = newPath + folderLength;
+        u32 baseLength = getBaseLength(newFileName);
+        // the paths after the listed files are free to use
+        char* path = job.oldPaths[job.fileCount];
+        if (!joinPath(path, newPath, folderLength, subFolder, strlen(subFolder), ""))
+            return DsText::ErrorFolderPath;
+        folderLength = strlen(path);
+        if (path[folderLength - 2] != ':')
+            path[folderLength - 1] = 0;
+        FRESULT result = job.directory.Open(path);
+        if (result != FR_OK)
+            return isMissing(result) ? DsText::Done : DsText::ErrorCard;
+        path[folderLength - 1] = '/';
+
+        DsText error = DsText::Done;
+        while (error == DsText::Done)
+        {
+            result = job.directory.Read(&job.info);
+            if (result != FR_OK || job.info.fname[0] == 0)
+                break;
+            u32 saveBaseLength;
+            if (ParseSaveFileName(job.info.fname, saveBaseLength) < 0 || (job.info.fattrib & AM_DIR) ||
+                saveBaseLength != baseLength)
+            {
+                continue;
+            }
+            char extension[8];
+            StringUtil::Copy(extension, job.info.fname + saveBaseLength, sizeof(extension));
+            if (folderLength + baseLength + strlen(extension) + 1 > PATH_LENGTH)
+            {
+                error = DsText::ErrorNameTooLong;
+                break;
+            }
+            // the card decides whether it is the same name, which it does for accents too
+            memcpy(path + folderLength, newFileName, baseLength);
+            strcpy(path + folderLength + baseLength, extension);
+            DWORD sector = job.info.fdirsect, offset = job.info.fdiroffs;
+            if (isEntryAt(job, path, sector, offset))
+                error = DsText::ErrorSaveTaken;
+        }
+        job.directory.Close();
+        return result == FR_OK ? error : DsText::ErrorCard;
+    }
+
     /// Lists the file and everything that belongs to it.
     DsText listFiles(Job& job, const FileOperations::Item& item, const char* newPath)
     {
@@ -179,6 +230,17 @@ DsText FileOperations::Rename(const Item& item, const char* newPath, bool withPi
     DsText error = listFiles(*job, item, newPath);
     if (error != DsText::Done)
         return error;
+    // when only the case of the letters changes, the saves with this name are its own
+    if (!item.isFolder && !isEntryAt(*job, newPath, item.dirSector, item.dirSectorOffset))
+    {
+        if (f_stat(newPath, &job->info) == FR_OK)
+            return DsText::ErrorNameTaken;
+        error = checkNoSave(*job, newPath, "");
+        if (error == DsText::Done)
+            error = checkNoSave(*job, newPath, "saves/");
+        if (error != DsText::Done)
+            return error;
+    }
     if (withPictures)
     {
         const char* oldName = item.path + getFolderLength(item.path);

@@ -56,6 +56,7 @@ X on a save opens its cheats: every save has its own, and its tile says how many
 Y on a game or folder in the list opens a menu to rename, move or delete a game or folder, to make a new folder, and to mark a game as a favorite or completed.
 
 - The saves of a game go with it when it is renamed, moved or deleted: `.sav` and `.sav1` to `.sav9`, next to it and in a `saves` folder. When a game that runs in an emulator is deleted, its save stays.
+- A game can't get a name, or move to a folder, where a save with that name already is. It would start on that save otherwise.
 - Renaming also takes your own cover, icon and banner along, and favorites, play time, cheats and the names of saves are kept.
 - Nothing is ever replaced: a name that is taken is turned down. When a rename or move fails half way, what was done is put back.
 - Only empty folders can be deleted.
