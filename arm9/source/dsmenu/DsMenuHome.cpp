@@ -214,7 +214,7 @@ void DsMenuProcess::UpdatePreview()
     if (_pageOpening || _page == Page::Starting || _page == Page::Working)
         return;
     u32 game = _page != Page::Home ? _target : _savesOpen ? _savesGame : GameLibrary::NO_ENTRY;
-    bool isSettings = _page == Page::Settings || _page == Page::UsbDrive;
+    bool isSettings = _page == Page::Settings || _page == Page::Info || _page == Page::UsbDrive;
     if (isSettings || !_library ||
         (game != GameLibrary::NO_ENTRY && _library->GetEntry(game).isFolder))
     {
@@ -226,6 +226,10 @@ void DsMenuProcess::UpdatePreview()
     if (_page == Page::UsbDrive)
     {
         ShowUsbPreview();
+    }
+    else if (_page == Page::Info)
+    {
+        _topScreen.ShowSettingsPreview(GetDsText(DsText::Info), GetDsText(DsText::InfoTip1), GetDsText(DsText::InfoTip2));
     }
     else if (isSettings)
     {

@@ -10,8 +10,10 @@
 #include "DsMenuProcess.h"
 
 #define SETTING_COUNT   7
-/// After the settings, only with a DSpico.
-#define USB_DRIVE_ITEM  SETTING_COUNT
+/// After the settings.
+#define INFO_ITEM       SETTING_COUNT
+/// Only with a DSpico.
+#define USB_DRIVE_ITEM  (SETTING_COUNT + 1)
 #define FILE_MENU_COUNT 6
 #define FOOTER_Y        168
 
@@ -21,7 +23,7 @@
 
 static int GetSettingCount()
 {
-    return usbDrive_isSupported() ? USB_DRIVE_ITEM + 1 : SETTING_COUNT;
+    return usbDrive_isSupported() ? USB_DRIVE_ITEM + 1 : INFO_ITEM + 1;
 }
 
 void DsMenuProcess::UpdatePage()
@@ -33,6 +35,11 @@ void DsMenuProcess::UpdatePage()
         _cheatsShown = true;
         _cheatLevel = 0;
         _cheatCategories[0] = _cheats.get();
+        _pageChanged = true;
+    }
+    if (_page == Page::Info && !_infoShown && _infoRead == _infoAsked)
+    {
+        _infoShown = true;
         _pageChanged = true;
     }
     if (_page == Page::Keyboard)
@@ -50,7 +57,7 @@ void DsMenuProcess::UpdatePage()
         DrawKeys();
     }
     // the keyboard has its own selector
-    if (_page != Page::Keyboard && _page != Page::UsbDrive && _page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
+    if (_page != Page::Keyboard && _page != Page::Info && _page != Page::UsbDrive && _page != Page::Working && _page != Page::Starting && !(_page == Page::Cheats && GetCheatCount() == 0))
     {
         Rect rect = GetPageSelection();
         if (_pageFade == 16)
@@ -72,6 +79,7 @@ void DsMenuProcess::DrawPage()
     switch (_page)
     {
         case Page::Settings: DrawSettings(); break;
+        case Page::Info: DrawInfo(); break;
         case Page::UsbDrive: DrawUsbDrive(); break;
         case Page::File: DrawFileMenu(); break;
         case Page::Move: DrawMove(); break;
@@ -165,6 +173,7 @@ void DsMenuProcess::HandlePageKeys()
                 GoBack();
             break;
         }
+        case Page::Info:
         case Page::UsbDrive:
         {
             if (_inputRepeater.Triggered(InputKey::B))
@@ -231,6 +240,13 @@ void DsMenuProcess::GoBack()
     if (_page == Page::Settings)
     {
         CloseSettings();
+    }
+    else if (_page == Page::Info)
+    {
+        OpenPage(Page::Settings);
+        _item = INFO_ITEM;
+        _itemScroll = INFO_ITEM - LIST_ROWS + 1;
+        _previewOutdated = true;
     }
     else if (_page == Page::UsbDrive)
     {
@@ -391,6 +407,11 @@ void DsMenuProcess::DrawSettings()
         DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
     }
     int y;
+    if (DrawListRow(INFO_ITEM, y))
+    {
+        _canvas.Text(24, y + 8, GetDsText(DsText::Info), DsMenuArt::INK);
+        DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
+    }
     if (GetSettingCount() > USB_DRIVE_ITEM && DrawListRow(USB_DRIVE_ITEM, y))
     {
         _canvas.Text(24, y + 8, GetDsText(DsText::UsbDrive), DsMenuArt::INK);
@@ -401,6 +422,12 @@ void DsMenuProcess::DrawSettings()
 
 void DsMenuProcess::ChangeSetting(int direction)
 {
+    if (_item == INFO_ITEM)
+    {
+        if (direction > 0)
+            OpenInfo();
+        return;
+    }
     if (_item == USB_DRIVE_ITEM)
     {
         if (direction > 0)

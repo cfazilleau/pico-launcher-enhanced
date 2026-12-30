@@ -69,6 +69,10 @@ public:
     static Status GetStatus() { return sStatus; }
     /// @brief The checksum of the graphics that the menu has, to tell its versions apart.
     static u32 GetVersion() { return sVersion; }
+    /// @brief The start of the console's firmware, which says what console it is, or nullptr
+    ///        when there was no memory to read it.
+    static const u8* GetFirmwareHeader() { return sHeaderRead ? sHeader : nullptr; }
+    static constexpr u32 FIRMWARE_HEADER_SIZE = 0x40;
     static bool IsLoaded() { return sPictures != nullptr; }
 
     /// @brief One of the 16 shades of the favorite color in the console's settings, as
@@ -88,4 +92,6 @@ private:
     static u8* sSounds;
     static Status sStatus;
     static u32 sVersion;
+    static u8 sHeader[FIRMWARE_HEADER_SIZE];
+    static bool sHeaderRead;
 };

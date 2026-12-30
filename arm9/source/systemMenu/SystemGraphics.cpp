@@ -42,24 +42,24 @@ u8* SystemGraphics::sLetters = nullptr;
 u8* SystemGraphics::sSounds = nullptr;
 SystemGraphics::Status SystemGraphics::sStatus = Status::Failed;
 u32 SystemGraphics::sVersion = 0;
+u8 SystemGraphics::sHeader[FIRMWARE_HEADER_SIZE];
+bool SystemGraphics::sHeaderRead = false;
 
 static u8* sBuffer = nullptr;
 static system_menu_data_t* sData = nullptr;
 
 void SystemGraphics::StartLoading()
 {
-    // the menu of a DSi is another one
-    sStatus = isDSiMode() ? Status::NoMenu : Status::Failed;
-    if (isDSiMode())
-        return;
+    sStatus = Status::Failed;
     u32 size = (sizeof(system_menu_data_t) + 31) & ~31;
     sBuffer = (u8*)memalign(32, size);
     if (!sBuffer)
         return;
     DC_FlushRange(sBuffer, size);
     sData = (system_menu_data_t*)memUncached(sBuffer);
-    sData->readStart = PACKED_START;
-    sData->readEnd = PACKED_END;
+    // the menu of a DSi is another one, so only the header is read there
+    sData->readStart = isDSiMode() ? 0 : PACKED_START;
+    sData->readEnd = isDSiMode() ? 0x200 : PACKED_END;
     sData->readDone = false;
     sData->shouldStart = false;
     ipc_sendFifoMessage(IPC_CHANNEL_SYSTEM_MENU, (u32)sData >> 5);
@@ -193,9 +193,11 @@ void SystemGraphics::FinishLoading()
 
     // it wasn't in the cache since the ARM7 wrote it
     const u8* firmware = sBuffer + offsetof(system_menu_data_t, firmware);
+    memcpy(sHeader, firmware, sizeof(sHeader));
+    sHeaderRead = true;
     sVersion = read16(firmware + 0x26);
     // a DSi or 3DS that runs as a DS has nothing in place of the menu
-    if (memcmp(firmware + 8, "MAC", 3) != 0)
+    if (isDSiMode() || memcmp(firmware + 8, "MAC", 3) != 0)
     {
         sStatus = Status::NoMenu;
     }

@@ -80,6 +80,25 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 
 The browser of Pico Launcher, with its themes, background music, statistics and filters, isn't part of this launcher.
 
+## Info
+Below the settings, "Info" opens a page with what helps to find out why something fails on a console. It fits on one screen, so a photo of it is enough for a report.
+
+| Line | What it says |
+|---|---|
+| Launcher | The version of Pico Launcher Enhanced it is based on, and the commit it was built from, with a `+` when there were changes on top of it |
+| Console | The type in the console's firmware. It doesn't tell a DSi from a 3DS |
+| Runs as | DS or DSi mode, and the language of the console |
+| Firmware | Its name, the day it was made, and the checksums of its menu code and its start code. A changed firmware has others than the original with the same day |
+| DS menu | The checksum of the menu's pictures, and whether [they are used](#the-pictures-letters-and-sounds) |
+| Card driver | The name in the DLDI driver of the flashcart |
+| SD card, Free space | The size, file system and cluster size of the card |
+| Pico Loader | The API version of the one in `/_pico`, and whether it is Pico Loader Enhanced |
+| Boot file | The file the launcher was started from |
+| Games | How many games and folders are in the list |
+| Last error | The last line of `/_pico/launcher.log`. It can be from an earlier start, since the file stays until there is a new error |
+
+The page leaves out the Wi-Fi address and the name of the owner. The status bar of the top screen does show that name.
+
 ## Connect to a PC
 With a DSpico, the last line of the settings shows the SD card to a PC as a USB drive. Plug a cable into the DSpico's USB port and the card turns up like any memory stick. It is USB full speed, so at most about 1 MB per second: fine for a few games, slow for a whole card.
 

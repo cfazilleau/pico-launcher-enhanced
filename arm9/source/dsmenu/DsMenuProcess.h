@@ -32,7 +32,7 @@
 ///        settings, are drawn whole in the same bitmap.
 ///
 ///        DsMenuHome.cpp has the page with the games and saves, DsMenuPages.cpp the
-///        other pages, DsMenuProcess.cpp the rest.
+///        other pages, with DsMenuInfo.cpp, DsMenuKeyboard.cpp and DsMenuUsbDrive.cpp, DsMenuProcess.cpp the rest.
 class alignas(32) DsMenuProcess : public IProcess
 {
 public:
@@ -42,7 +42,7 @@ public:
     void Exit() override;
 
 private:
-    enum class Page { Home, Settings, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
+    enum class Page { Home, Settings, Info, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
     enum class RowType { Buttons, LastGame, Apps, Folder, Game, Message };
     enum class Question { Restart, PowerOff, Delete, DeleteSave, StopUsbDrive };
     enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave, DeleteSave };
@@ -205,6 +205,18 @@ private:
     int _usbSpeed = 0;
     /// @brief The PC may have changed the card, so the launcher has to start over.
     bool _usbWasConnected = false;
+    // ---- the info page, what the io thread reads from the card for it ----
+    vu32 _infoRead = 0;
+    /// @brief How many times it was asked for. It is there when _infoRead is the same.
+    u32 _infoAsked = 0;
+    bool _infoShown = false;
+    u32 _infoLoaderVersion = 0;
+    bool _infoLoaderIsEnhanced = false;
+    /// @brief The size of the card and what is free, in KB. 0 for a card that can't be read.
+    u32 _infoCardSize = 0;
+    u32 _infoCardFree = 0;
+    /// @brief The last line of the log, "" for none.
+    char _infoError[64];
     bool _settingsChanged = false;
     bool _hiddenFilesChanged = false;
     bool _appIsPictoChat = false;
@@ -374,6 +386,10 @@ private:
     void DrawSettings();
     void ChangeSetting(int direction);
     void CloseSettings();
+
+    void OpenInfo();
+    void DrawInfo();
+    void DrawInfoLine(int line, DsText name, const char* text);
 
     void OpenUsbDrive();
     void UpdateUsbDrive();
