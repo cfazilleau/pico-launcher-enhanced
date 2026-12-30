@@ -40,6 +40,8 @@
 u8* SystemGraphics::sPictures = nullptr;
 u8* SystemGraphics::sLetters = nullptr;
 u8* SystemGraphics::sSounds = nullptr;
+SystemGraphics::Status SystemGraphics::sStatus = Status::Failed;
+u32 SystemGraphics::sVersion = 0;
 
 static u8* sBuffer = nullptr;
 static system_menu_data_t* sData = nullptr;
@@ -47,6 +49,7 @@ static system_menu_data_t* sData = nullptr;
 void SystemGraphics::StartLoading()
 {
     // the menu of a DSi is another one
+    sStatus = isDSiMode() ? Status::NoMenu : Status::Failed;
     if (isDSiMode())
         return;
     u32 size = (sizeof(system_menu_data_t) + 31) & ~31;
@@ -190,7 +193,17 @@ void SystemGraphics::FinishLoading()
 
     // it wasn't in the cache since the ARM7 wrote it
     const u8* firmware = sBuffer + offsetof(system_menu_data_t, firmware);
-    if (read16(firmware + 0x16) * 8 == PACKED_START && read16(firmware + 0x26) == GRAPHICS_CRC)
+    sVersion = read16(firmware + 0x26);
+    // a DSi or 3DS that runs as a DS has nothing in place of the menu
+    if (memcmp(firmware + 8, "MAC", 3) != 0)
+    {
+        sStatus = Status::NoMenu;
+    }
+    else if (read16(firmware + 0x16) * 8 != PACKED_START || sVersion != GRAPHICS_CRC)
+    {
+        sStatus = Status::OtherVersion;
+    }
+    else
     {
         // what stays goes first, to leave the memory in one piece
         u8* pictures = (u8*)malloc(PICTURES_END - PICTURES_START);
@@ -203,6 +216,7 @@ void SystemGraphics::FinishLoading()
             memcpy(letters, unpacked + LETTERS_START, LETTERS_END - LETTERS_START);
             sPictures = pictures;
             sLetters = letters;
+            sStatus = Status::Loaded;
             sSounds = (u8*)malloc(SOUNDS_END - SOUNDS_START);
             if (sSounds)
                 memcpy(sSounds, unpacked + SOUNDS_START, SOUNDS_END - SOUNDS_START);

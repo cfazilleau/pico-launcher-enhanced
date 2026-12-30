@@ -89,7 +89,16 @@ The page shows what the PC does with the card: whether it writes or reads, the s
 The DSpico's firmware has a [known fault](https://github.com/LNH-team/dspico-firmware/pull/29) with USB: it has room for four starts of the USB port, and only gets it back when it loses power. Each run of the launcher that opens this page takes one, and a plugged cable probably keeps the DSpico powered while the console is off. When a PC doesn't find the drive, unplug the cable, turn the console off and on, and plug the cable in again. Opening the page more than once in the same run takes no more.
 
 ## The pictures, letters and sounds
-The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps.
+The icons, bars, letters and sounds are the ones of the console's own menu. None of them are in the launcher: it reads them from the console's firmware each time it starts, into memory only. It knows where they are in one version of the menu, the one with checksum `4F5D`. On any other version, and on a DSi or 3DS, it uses pictures it draws itself, its own font and a few beeps. The top screen then says why, below the calendar, with the checksum of a version it doesn't know.
+
+| Console | The console's own pictures, letters and sounds |
+|---|---|
+| DS Lite with menu version `4F5D` | Yes. This is the only version tested |
+| Any other DS or DS Lite, also from China or Korea | Only if its menu has the same checksum. Which ones do isn't known |
+| DS or DS Lite with FlashMe or another changed firmware | Only if the change left that part of the menu as it was. Not tested |
+| DSi, 3DS | No, they don't have the menu of the DS |
+
+The card makes no difference, since all of this comes from the console: any card that can start the launcher works. Only "Connect to a PC" needs a DSpico.
 
 The sounds of the menu are notes and very short samples. The launcher plays each of the ten it uses into memory once, when it starts. One of them is the tick of the clock, which the beeps don't have.
 

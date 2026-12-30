@@ -48,6 +48,7 @@ private:
     void UpdatePreview();
     void DrawPreview(const char* title, int titleWidth, const char* line1, const char* line2);
     void DrawBackground();
+    void DrawSystemMenuNote();
     void DrawStatusBar();
     void DrawClock();
     void DrawHand(int minutes, int length, u32 color);

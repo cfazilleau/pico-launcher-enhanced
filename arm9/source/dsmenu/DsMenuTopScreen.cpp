@@ -219,6 +219,7 @@ bool DsMenuTopScreen::Update()
         _canvas.ResetColors();
         DrawBackground();
         DrawCalendar();
+        DrawSystemMenuNote();
         timeChanged = true;
     }
     if (timeChanged)
@@ -273,6 +274,25 @@ void DsMenuTopScreen::DrawBackground()
     // the box of the month
     _canvas.Fill(CALENDAR_X + 1, 32, 111, 14, 0xF8F8F8);
     _canvas.Fill(CALENDAR_X + 112, 32, 1, 14, 0xD0D0D0);
+}
+
+/// Says why the launcher doesn't look like the console's own menu, below the calendar. The
+/// preview of a game covers it.
+void DsMenuTopScreen::DrawSystemMenuNote()
+{
+    SystemGraphics::Status status = SystemGraphics::GetStatus();
+    if (status == SystemGraphics::Status::Loaded)
+        return;
+    DsText reason = status == SystemGraphics::Status::NoMenu ? DsText::NoSystemMenu :
+        status == SystemGraphics::Status::OtherVersion ? DsText::OtherSystemMenu : DsText::SystemMenuFailed;
+    char text[64];
+    mini_snprintf(text, sizeof(text), GetDsText(reason), SystemGraphics::GetVersion());
+    _canvas.Fill(0, 164, 256, 28, 0xF8F8F8);
+    _canvas.Fill(0, 164, 256, 1, 0xC0C0C0);
+    _canvas.SetSmallText(false);
+    _canvas.TextCentered(128, 168, text, 0x303030);
+    _canvas.TextCentered(128, 180, GetDsText(DsText::OwnPictures), 0x303030);
+    _canvas.SetSmallText(true);
 }
 
 void DsMenuTopScreen::DrawStatusBar()

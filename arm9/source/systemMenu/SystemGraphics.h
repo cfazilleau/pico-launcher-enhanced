@@ -38,6 +38,16 @@ enum class SystemPicture
 class SystemGraphics
 {
 public:
+    enum class Status
+    {
+        Loaded,
+        /// @brief There is no DS menu in the console, as in a DSi or 3DS.
+        NoMenu,
+        /// @brief The menu is another version, or it was changed.
+        OtherVersion,
+        Failed
+    };
+
     struct Letter
     {
         /// @brief The pixels to move to the right for the next letter.
@@ -56,6 +66,9 @@ public:
     static void Unload();
     /// @brief The sounds, for SystemSounds, or nullptr. Whoever takes them frees them.
     static u8* TakeSounds();
+    static Status GetStatus() { return sStatus; }
+    /// @brief The checksum of the graphics that the menu has, to tell its versions apart.
+    static u32 GetVersion() { return sVersion; }
     static bool IsLoaded() { return sPictures != nullptr; }
 
     /// @brief One of the 16 shades of the favorite color in the console's settings, as
@@ -73,4 +86,6 @@ private:
     static u8* sPictures;
     static u8* sLetters;
     static u8* sSounds;
+    static Status sStatus;
+    static u32 sVersion;
 };

@@ -3,6 +3,10 @@
 
 static const char* const sTexts[] =
 {
+    "A DSi, 3DS or emulator has no DS menu to read.",
+    "The DS menu here is another version (%04X).",
+    "Couldn't read the DS menu of this console.",
+    "The launcher uses its own pictures and sounds.",
     "PICTOCHAT",
     "DS Download Play",
     "Settings",
