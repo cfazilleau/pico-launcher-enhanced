@@ -11,8 +11,9 @@ static const u32 sConsoleColors[16] =
     0x00A238, 0x20B070, 0x20A0E0, 0x0A5FD0, 0x000092, 0x8A00D3, 0xC800D8, 0xE80088
 };
 
-DsMenuColors DsMenuArt::GetColors(u32 consoleColor)
+DsMenuColors DsMenuArt::SetColor(u32 consoleColor)
 {
+    SystemGraphics::SetColor(consoleColor);
     if (SystemGraphics::IsLoaded())
     {
         return { SystemGraphics::GetColor(8), SystemGraphics::GetColor(6), SystemGraphics::GetColor(1),
@@ -226,6 +227,9 @@ void DsMenuArt::DownloadPlayTile(Canvas& canvas, int x, int y, const char* text)
     Frame(canvas, x, y, 94, 45);
     canvas.Fill(x + 2, y + 2, 90, 14, 0xF8F8F8);
     canvas.Box(x + 2, y + 2, 90, 14, LINE);
+    // the Japanese name is too wide for this font, and does without its "DS"
+    if (Canvas::MeasureText(text) > 91)
+        text += 2;
     canvas.TextCentered(x + 47, y + 6, text, INK);
     Console(canvas, x + 17, y + 20, true);
     for (int i = 0; i < 4; i++)
@@ -475,9 +479,9 @@ void DsMenuArt::Backspace(Canvas& canvas, int x, int y, u32 color)
 
 void DsMenuArt::KeyboardTab(Canvas& canvas, int x, int y, int tab, bool isSelected, const DsMenuColors& colors)
 {
-    static const SystemPicture pictures[3] =
-        { SystemPicture::LettersTab, SystemPicture::AccentsTab, SystemPicture::SignsTab };
-    static const char* const texts[3] = { "A1", "Ã", "@" };
+    static const SystemPicture pictures[4] =
+        { SystemPicture::LettersTab, SystemPicture::AccentsTab, SystemPicture::KanaTab, SystemPicture::SignsTab };
+    static const char* const texts[4] = { "A1", "Ã", "あ", "@" };
     if (SystemGraphics::IsLoaded())
     {
         SystemGraphics::Draw(canvas, x, y, pictures[tab], isSelected ? 15 : -1);
@@ -517,8 +521,8 @@ void DsMenuArt::TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 
         }
         return;
     }
-    // 0 to 9 and the slash, one byte for each row with the left dot in bit 4
-    static const u8 rows[11][9] =
+    // 0 to 9, the slash and the point, one byte for each row with the left dot in bit 4
+    static const u8 rows[12][9] =
     {
         { 0x0E, 0x11, 0x13, 0x13, 0x15, 0x19, 0x19, 0x11, 0x0E },
         { 0x06, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02 },
@@ -530,11 +534,12 @@ void DsMenuArt::TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 
         { 0x1E, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01 },
         { 0x0E, 0x11, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x11, 0x0E },
         { 0x0E, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x01, 0x0E },
-        { 0x02, 0x02, 0x02, 0x04, 0x04, 0x04, 0x08, 0x08, 0x08 }
+        { 0x02, 0x02, 0x02, 0x04, 0x04, 0x04, 0x08, 0x08, 0x08 },
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04 }
     };
     for (; *text; text++, x += 8)
     {
-        const u8* letter = rows[*text == '/' ? 10 : *text - '0'];
+        const u8* letter = rows[*text == '/' ? 10 : *text == '.' ? 11 : *text - '0'];
         for (int row = 0; row < 9; row++)
         {
             for (int column = 0; column < 5; column++)

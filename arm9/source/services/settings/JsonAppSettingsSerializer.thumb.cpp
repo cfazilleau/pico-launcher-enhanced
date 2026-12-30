@@ -1,4 +1,5 @@
 #include "common.h"
+#include <algorithm>
 #include <memory>
 #include "json/ArduinoJson.h"
 #include "AppSettings.h"
@@ -28,6 +29,10 @@
 #define KEY_DS_MENU_HIDDEN_FILES     "hiddenFiles"
 #define KEY_DS_MENU_SORT             "sort"
 #define KEY_DS_MENU_SOUNDS           "sounds"
+#define KEY_DS_MENU_LANGUAGE         "language"
+#define KEY_DS_MENU_KEYBOARD         "keyboard"
+#define KEY_DS_MENU_NICKNAME         "nickname"
+#define KEY_DS_MENU_COLOR            "color"
 #define KEY_DS_MENU_NOTE             "consoleMessage"
 #define KEY_FILE_ASSOCIATIONS        "fileAssociations"
 #define KEY_FILE_ASSOCIATIONS_APPLICATION_PATH  "appPath"
@@ -230,6 +235,8 @@ static void serializeFileAssociations(DynamicJsonDocument& json, const AppSettin
 
 static const char* const sDsMenuApps[] = { "top", "bottom", "hidden" };
 static const char* const sDsMenuSorts[] = { "name", "recent" };
+static const char* const sDsMenuLanguages[] = { "console", "ja", "en", "fr", "de", "it", "es" };
+static const char* const sDsMenuKeyboards[] = { "auto", "qwerty", "azerty", "qwertz", "kana" };
 
 /// @brief The value whose name in the settings file is \p text, or \p fallback.
 template <typename T, u32 N>
@@ -254,6 +261,10 @@ static void serializeDsMenu(DynamicJsonDocument& json, const DsMenuSettings& dsM
     jsonDsMenu[KEY_DS_MENU_HIDDEN_FILES] = dsMenu.showHiddenFiles;
     jsonDsMenu[KEY_DS_MENU_SORT] = sDsMenuSorts[(u32)dsMenu.sort];
     jsonDsMenu[KEY_DS_MENU_SOUNDS] = dsMenu.sounds;
+    jsonDsMenu[KEY_DS_MENU_LANGUAGE] = sDsMenuLanguages[(u32)dsMenu.language];
+    jsonDsMenu[KEY_DS_MENU_KEYBOARD] = sDsMenuKeyboards[(u32)dsMenu.keyboard];
+    jsonDsMenu[KEY_DS_MENU_NICKNAME] = dsMenu.nickname.GetString();
+    jsonDsMenu[KEY_DS_MENU_COLOR] = dsMenu.color;
     jsonDsMenu[KEY_DS_MENU_NOTE] = dsMenu.showSystemMenuNote;
 }
 
@@ -266,6 +277,10 @@ static void readDsMenu(DsMenuSettings& dsMenu, const JsonObjectConst& json)
     dsMenu.showHiddenFiles = json[KEY_DS_MENU_HIDDEN_FILES] | dsMenu.showHiddenFiles;
     dsMenu.sort = parseName(json[KEY_DS_MENU_SORT].as<const char*>(), sDsMenuSorts, dsMenu.sort);
     dsMenu.sounds = json[KEY_DS_MENU_SOUNDS] | dsMenu.sounds;
+    dsMenu.language = parseName(json[KEY_DS_MENU_LANGUAGE].as<const char*>(), sDsMenuLanguages, dsMenu.language);
+    dsMenu.keyboard = parseName(json[KEY_DS_MENU_KEYBOARD].as<const char*>(), sDsMenuKeyboards, dsMenu.keyboard);
+    dsMenu.nickname = json[KEY_DS_MENU_NICKNAME] | dsMenu.nickname.GetString();
+    dsMenu.color = std::clamp(json[KEY_DS_MENU_COLOR] | dsMenu.color, -1, 15);
     dsMenu.showSystemMenuNote = json[KEY_DS_MENU_NOTE] | dsMenu.showSystemMenuNote;
 }
 

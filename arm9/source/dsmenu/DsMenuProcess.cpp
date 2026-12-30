@@ -228,10 +228,15 @@ void DsMenuProcess::InitPaper()
     }
 }
 
-/// Takes over the color of the console.
+/// Takes over the language, name and color of the console, or those from the settings.
 void DsMenuProcess::ApplyLook()
 {
-    _colors = DsMenuArt::GetColors(PersonalData->theme);
+    // consoles from China and Korea have two more languages, which get English
+    u32 language = _settings.language == DsMenuLanguage::Console ? PersonalData->language : (u32)_settings.language - 1;
+    SetDsLanguage(language < (u32)DsLanguage::Count ? (DsLanguage)language : DsLanguage::English);
+    _topScreen.SetUserName(_settings.nickname);
+    _previewOutdated = true;
+    _colors = DsMenuArt::SetColor(_settings.color < 0 ? PersonalData->theme : _settings.color);
     _topScreen.SetColors(_colors);
     _topScreen.SetSystemMenuNote(_settings.showSystemMenuNote);
     _overlay.ResetColors();
@@ -239,6 +244,7 @@ void DsMenuProcess::ApplyLook()
     _overlay.Clear(0, 0, 256, 192);
     DsMenuArt::SelectorCorner(_overlay, 0, OVERLAY_SELECTOR_Y, _colors);
     _messageDrawn = false;
+    _overlayChanged = true;
 }
 
 /// Nothing may still be on its way to the card when the launcher ends.

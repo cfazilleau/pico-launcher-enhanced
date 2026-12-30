@@ -6,12 +6,16 @@
 #include "DsMenuProcess.h"
 
 // The keyboard of the console's own menu, as on the page for the personal message there.
-// The pages with Japanese letters and with small faces are left out: file names can't do
-// much with those.
+// It has QWERTY in every language; the other two layouts are not from there. The page with
+// small faces is left out: file names can't do much with those.
 
 #define CELLS_IN_ROW        13
 #define CELL_COUNT          (CELLS_IN_ROW * 2)
-#define TAB_COUNT           3
+#define TAB_COUNT           4
+#define ACCENTS_TAB         1
+#define KANA_TAB            2
+/// The letters that fit in the status bar, as in the console's settings.
+#define NICKNAME_LENGTH     10
 /// How long the backspace key is held before it goes on, and the time from one letter to
 /// the next, in frames.
 #define ERASE_DELAY         25
@@ -42,6 +46,27 @@ static const KeyRow sLetterRows[] =
     { 68, 112, "zxcvbnm,./", "ZXCVBNM<>?" },
     { 76, 128, ";'", ":~" },
     { 188, 128, "[]", "{}" }
+};
+
+/// The three rows of letters where a layout differs, for French and German.
+static const KeyRow sAzertyRows[3] =
+{
+    { 53, 80, "azertyuiop", "AZERTYUIOP" },
+    { 60, 96, "qsdfghjklm", "QSDFGHJKLM" },
+    { 68, 112, "wxcvbn,./", "WXCVBN<>?" }
+};
+static const KeyRow sQwertzRows[3] =
+{
+    { 53, 80, "qwertzuiop", "QWERTZUIOP" },
+    { 60, 96, "asdfghjkl", "ASDFGHJKL" },
+    { 68, 112, "yxcvbnm,./", "YXCVBNM<>?" }
+};
+
+/// The keys left of these change the kind of the letters, or the last one that was typed.
+static const char* const sKanaRows[2][5] =
+{
+    { "あかさたなはまやらわー", "いきしちにひみゆりを", "うくすつぬふむよるん", "えけせてねへめ!れ、", "おこそとのほも?ろ。" },
+    { "アカサタナハマヤラワー", "イキシチニヒミユリヲ", "ウクスツヌフムヨルン", "エケセテネヘメ!レ、", "オコソトノホモ?ロ。" }
 };
 
 static const char* const sSignRows[2][5] =
@@ -115,12 +140,31 @@ void DsMenuProcess::OpenKeyboard(Operation operation)
     {
         GetSaveName(_target, _targetSlot, _input, sizeof(_input));
     }
+    else if (operation == Operation::Nickname)
+    {
+        StringUtil::Copy(_input, _topScreen.GetUserName(), sizeof(_input));
+    }
     _shift = false;
     _caps = false;
-    _keyTab = 0;
+    _katakana = false;
+    _keyTab = GetKeyboard() == DsMenuKeyboard::Kana ? KANA_TAB : 0;
     _heldKey = -1;
     OpenPage(Page::Keyboard);
     LayOutKeys();
+}
+
+/// The layout from the settings, or the one that goes with the language.
+DsMenuKeyboard DsMenuProcess::GetKeyboard() const
+{
+    if (_settings.keyboard != DsMenuKeyboard::Automatic)
+        return _settings.keyboard;
+    switch (GetDsLanguage())
+    {
+        case DsLanguage::Japanese: return DsMenuKeyboard::Kana;
+        case DsLanguage::French: return DsMenuKeyboard::Azerty;
+        case DsLanguage::German: return DsMenuKeyboard::Qwertz;
+        default: return DsMenuKeyboard::Qwerty;
+    }
 }
 
 /// The part of the name that stays, "" for a folder.
@@ -147,9 +191,12 @@ void DsMenuProcess::LayOutKeys()
     _keyCount = 0;
     if (_keyTab == 0)
     {
+        DsMenuKeyboard keyboard = GetKeyboard();
         for (int i = 0; i < 6; i++)
         {
-            const KeyRow& row = sLetterRows[i];
+            bool isLetterRow = i >= 1 && i <= 3;
+            const KeyRow& row = isLetterRow && keyboard == DsMenuKeyboard::Azerty ? sAzertyRows[i - 1] :
+                isLetterRow && keyboard == DsMenuKeyboard::Qwertz ? sQwertzRows[i - 1] : sLetterRows[i];
             if (i == 2)
                 AddKey(KeyType::Caps, 42, 96, 17, "CAPS");
             else if (i == 3)
@@ -157,7 +204,7 @@ void DsMenuProcess::LayOutKeys()
             else if (i == 5)
                 AddKey(KeyType::Space, 108, 128, 79, "SPACE");
             // caps lock is only for letters
-            bool isUpper = _shift || (_caps && i >= 1 && i <= 3);
+            bool isUpper = _shift || (_caps && isLetterRow);
             for (int j = 0; row.letters[j]; j++)
             {
                 bool isLetter = row.letters[j] >= 'a' && row.letters[j] <= 'z';
@@ -173,9 +220,12 @@ void DsMenuProcess::LayOutKeys()
         for (int i = 0; i < 5; i++)
         {
             int y = 64 + i * 16;
-            const char* text = sSignRows[_keyTab - 1][i];
+            const char* text = _keyTab == KANA_TAB ? sKanaRows[_katakana][i] :
+                sSignRows[_keyTab == ACCENTS_TAB ? 0 : 1][i];
             char letter[5];
-            for (int j = 0; *text; j++)
+            if (_keyTab == KANA_TAB)
+                AddKey((KeyType)((int)KeyType::Hiragana + i), 42, y, 17, "");
+            for (int j = _keyTab == KANA_TAB ? 1 : 0; *text; j++)
             {
                 // the keys on the left are a bit wider
                 if (Canvas::HasLetter(text))
@@ -330,7 +380,8 @@ void DsMenuProcess::DrawKeys()
     for (int i = 0; i < _keyCount; i++)
     {
         const Key& key = _keys[i];
-        bool isOn = i == _heldKey || (key.type == KeyType::Caps && _caps) || (key.type == KeyType::Shift && _shift);
+        bool isOn = i == _heldKey || (key.type == KeyType::Caps && _caps) || (key.type == KeyType::Shift && _shift) ||
+            (key.type == KeyType::Hiragana && !_katakana) || (key.type == KeyType::Katakana && _katakana);
         u32 color = isOn ? WIDE_KEY_ON_COLOR : WIDE_KEY_COLOR;
         u32 textColor = isOn ? TEXT_ON_COLOR : EDGE_COLOR;
         if (key.type == KeyType::Letter)
@@ -356,12 +407,32 @@ void DsMenuProcess::DrawKeys()
                 drawSmallText(_canvas, 43, 101, key.text, 256, textColor);
             else if (key.type == KeyType::Shift)
                 drawSmallText(_canvas, 46, 117, key.text, 256, textColor);
+            else if (key.type >= KeyType::Hiragana && key.type <= KeyType::Small)
+                DrawKanaKey(key, textColor);
             else
                 drawSmallText(_canvas, key.width == 18 ? 221 : 138, key.width == 18 ? 133 : 134, key.text,
                     key.x + key.width, textColor);
         }
     }
     DrawKeySelector(_keys[_item]);
+}
+
+void DsMenuProcess::DrawKanaKey(const Key& key, u32 color)
+{
+    int y = key.y == 64 ? 69 : key.y == 128 ? 131 : key.y + 4;
+    if (key.type == KeyType::Hiragana || key.type == KeyType::Katakana)
+    {
+        // two letters only fit with the console's small ones
+        const char* text = key.type == KeyType::Hiragana ? "かな" : "カナ";
+        if (Canvas::MeasureText(text, true) > key.width)
+            text = key.type == KeyType::Hiragana ? "あ" : "ア";
+        _canvas.SetSmallText(true);
+        _canvas.TextCentered(key.x + 9, y, text, color);
+        _canvas.SetSmallText(false);
+        return;
+    }
+    const char* text = key.type == KeyType::Voiced ? "゛" : key.type == KeyType::HalfVoiced ? "゜" : "ぁ";
+    _canvas.TextCentered(key.x + 9, y, text, color);
 }
 
 /// The two under the keys, each with its outer corners cut off.
@@ -386,7 +457,8 @@ void DsMenuProcess::DrawKeyboardButton(const Key& key, bool isOn)
 void DsMenuProcess::DrawKeyboard()
 {
     DrawTitle(GetDsText(_operationToName == Operation::Rename ? DsText::Rename :
-        _operationToName == Operation::RenameSave ? DsText::RenameSave : DsText::NewFolder),
+        _operationToName == Operation::RenameSave ? DsText::RenameSave :
+        _operationToName == Operation::Nickname ? DsText::Nickname : DsText::NewFolder),
         GetDsText(DsText::EraseHint), GetDsText(DsText::InputHint));
     // with black text here
     DsMenuArt::BottomBar(_canvas, _colors, GetDsText(DsText::EraseHint), GetDsText(DsText::InputHint), 0x000000);
@@ -500,6 +572,17 @@ void DsMenuProcess::PressKey(int index)
             }
             break;
         }
+        case KeyType::Hiragana:
+        case KeyType::Katakana:
+            PlaySound(DsMenuSound::Type);
+            _katakana = key.type == KeyType::Katakana;
+            LayOutKeys();
+            break;
+        case KeyType::Voiced:
+        case KeyType::HalfVoiced:
+        case KeyType::Small:
+            ChangeKana(key.type);
+            break;
         case KeyType::Space:
             Type(" ");
             break;
@@ -529,15 +612,48 @@ void DsMenuProcess::PressKey(int index)
 void DsMenuProcess::Type(const char* letter)
 {
     // the name of a save is only a label, but no file name can have these
-    bool isLabel = _operationToName == Operation::RenameSave;
+    bool isNickname = _operationToName == Operation::Nickname;
+    bool isLabel = _operationToName == Operation::RenameSave || isNickname;
     u32 length = strlen(_input) + strlen(letter) + strlen(GetInputExtension());
-    if ((!isLabel && strchr("\\/:*?\"<>|", letter[0])) || length > (isLabel ? GameSaveInfo::kMaxNameBytes : sizeof(_input) - 1))
+    if ((!isLabel && strchr("\\/:*?\"<>|", letter[0])) || length > (isLabel ? GameSaveInfo::kMaxNameBytes : sizeof(_input) - 1) ||
+        (isNickname && countLetters(_input) >= NICKNAME_LENGTH))
     {
         PlaySound(DsMenuSound::Refuse);
         return;
     }
     strcat(_input, letter);
     PlaySound(DsMenuSound::Type);
+}
+
+/// Changes the last letter that was typed, か to が, は to ぱ or つ to っ, or back.
+void DsMenuProcess::ChangeKana(KeyType type)
+{
+    // a letter and what it becomes, by turns
+    static const char* const voiced =
+        "かがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼ"
+        "カガキギクグケゲコゴサザシジスズセゼソゾタダチヂツヅテデトドハバヒビフブヘベホボウヴ";
+    static const char* const halfVoiced = "はぱひぴふぷへぺほぽハパヒピフプヘペホポ";
+    static const char* const small = "あぁいぃうぅえぇおぉつっやゃゆゅよょわゎアァイィウゥエェオォツッヤャユュヨョワヮ";
+    int start = strlen(_input);
+    while (start > 0)
+    {
+        start--;
+        if ((_input[start] & 0xC0) != 0x80)
+            break;
+    }
+    // all of them have three bytes
+    const char* pair = type == KeyType::Voiced ? voiced : type == KeyType::HalfVoiced ? halfVoiced : small;
+    for (; *pair; pair += 6)
+    {
+        bool isFirst = strncmp(_input + start, pair, 3) == 0;
+        if (isFirst || strncmp(_input + start, pair + 3, 3) == 0)
+        {
+            memcpy(_input + start, isFirst ? pair + 3 : pair, 3);
+            PlaySound(DsMenuSound::Type);
+            return;
+        }
+    }
+    PlaySound(DsMenuSound::Refuse);
 }
 
 void DsMenuProcess::EraseLetter()
@@ -565,6 +681,17 @@ void DsMenuProcess::FinishKeyboard()
     int spaces = strspn(_input, " ");
     memmove(_input, _input + spaces, length - spaces + 1);
     _pageChanged = true;
+    if (_operationToName == Operation::Nickname)
+    {
+        // without a name, or with the same one, it is the console's again
+        _topScreen.SetUserName("");
+        _settings.nickname = strcmp(_input, _topScreen.GetUserName()) == 0 ? "" : _input;
+        _topScreen.SetUserName(_settings.nickname);
+        _settingsChanged = true;
+        PlaySound(DsMenuSound::Select);
+        ReturnToSettings(NICKNAME_ITEM);
+        return;
+    }
     if (_operationToName == Operation::RenameSave)
     {
         // without a name it goes back to the one it had at first

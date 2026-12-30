@@ -23,8 +23,9 @@ namespace DsMenuArt
     constexpr u32 INK_FAINT = 0xA0A0A0;
     constexpr u32 LINE = 0x303030;
 
-    /// @param consoleColor The favorite color from the console's settings, 0 to 15.
-    DsMenuColors GetColors(u32 consoleColor);
+    /// @param consoleColor One of the colors in the console's settings, 0 to 15. The pictures
+    ///        get it too.
+    DsMenuColors SetColor(u32 consoleColor);
 
     void Frame(Canvas& canvas, int x, int y, int width, int height, u32 top = 0xF8F8F8, u32 bottom = 0xC0C0C0);
     /// @brief The blue bar over a page, 24 high.
@@ -67,7 +68,7 @@ namespace DsMenuArt
     void UsbPlug(Canvas& canvas, int x, int y);
     void Heart(Canvas& canvas, int x, int y);
     void Check(Canvas& canvas, int x, int y, u32 color);
-    /// @brief Text of digits and a slash in the tall numbers over the calendar, 5x9 in
+    /// @brief Text of digits, a slash or a point in the tall numbers over the calendar, 5x9 in
     ///        steps of 8.
     void TallNumbers(Canvas& canvas, int x, int y, const char* text, u32 color);
     /// @brief The screen GBA games are on, in the status bar, 11x11.

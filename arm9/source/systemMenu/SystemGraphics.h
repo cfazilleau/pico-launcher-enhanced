@@ -7,6 +7,7 @@ enum class SystemPicture
 {
     Button = 0,                 // 80x32
     LettersTab = 2,             // 17x16
+    KanaTab = 3,                // 17x16
     AccentsTab = 4,             // 17x16
     SignsTab = 5,               // 17x16
     DsCard = 16,                // 32x32
@@ -75,7 +76,9 @@ public:
     static constexpr u32 FIRMWARE_HEADER_SIZE = 0x40;
     static bool IsLoaded() { return sPictures != nullptr; }
 
-    /// @brief One of the 16 shades of the favorite color in the console's settings, as
+    /// @brief Which of the console's 16 colors the pictures have.
+    static void SetColor(u32 color) { sColor = color & 15; }
+    /// @brief One of the 16 shades of that color, as
     ///        0xRRGGBB. They go from light to dark: 1 is for text, 8 the color itself.
     static u32 GetColor(int shade);
     /// @param palette One of the 16 palettes, or -1 for the one the picture has.
@@ -92,6 +95,7 @@ private:
     static u8* sSounds;
     static Status sStatus;
     static u32 sVersion;
+    static u32 sColor;
     static u8 sHeader[FIRMWARE_HEADER_SIZE];
     static bool sHeaderRead;
 };

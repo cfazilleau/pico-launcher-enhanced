@@ -62,6 +62,18 @@ DsMenuTopScreen::DsMenuTopScreen()
     : _canvas(256, 192), _sprites(256, 64)
 {
     _canvas.SetSmallText(true);
+    _userName[0] = 0;
+}
+
+void DsMenuTopScreen::SetUserName(const char* name)
+{
+    _framesToClock = 0;
+    _second = -1;
+    if (name[0])
+    {
+        StringUtil::Copy(_userName, name, sizeof(_userName));
+        return;
+    }
     // PersonalData is packed, so the letters are read one by one
     u32 length = PersonalData->nameLen > 10 ? 10 : PersonalData->nameLen;
     u32 position = 0;
@@ -173,12 +185,23 @@ void DsMenuTopScreen::UpdatePreview()
     }
 }
 
-static const char* const sDayNames[7] = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
+/// As in the console's own menu.
+static const char* const sDayNames[(u32)DsLanguage::Count][7] =
+{
+    { "日", "月", "火", "水", "木", "金", "土" },
+    { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" },
+    { "Di", "Lu", "Ma", "Me", "Je", "Ve", "Sa" },
+    { "So", "Mo", "Di", "Mi", "Do", "Fr", "Sa" },
+    { "Do", "Lu", "Ma", "Me", "Gi", "Ve", "Sa" },
+    { "Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa" }
+};
 
 void DsMenuTopScreen::SetColors(const DsMenuColors& colors)
 {
     _colors = colors;
     _drawn = false;
+    // each color brings new shades, and there is only room for those of one
+    _sprites.ResetColors();
 }
 
 bool DsMenuTopScreen::Update()
@@ -285,7 +308,7 @@ void DsMenuTopScreen::DrawSystemMenuNote()
         return;
     DsText reason = status == SystemGraphics::Status::NoMenu ? DsText::NoSystemMenu :
         status == SystemGraphics::Status::OtherVersion ? DsText::OtherSystemMenu : DsText::SystemMenuFailed;
-    char text[64];
+    char text[128];
     mini_snprintf(text, sizeof(text), GetDsText(reason), SystemGraphics::GetVersion());
     _canvas.Fill(0, 164, 256, 28, 0xF8F8F8);
     _canvas.Fill(0, 164, 256, 1, 0xC0C0C0);
@@ -308,7 +331,10 @@ void DsMenuTopScreen::DrawStatusBar()
         _sprites.Text(158, 4, ":", _colors.text);
     mini_snprintf(text, sizeof(text), "%02d", _minute);
     _sprites.Text(162, 4, text, _colors.text);
-    mini_snprintf(text, sizeof(text), "%02d/%02d", _day, _month);
+    DsLanguage language = GetDsLanguage();
+    bool isMonthFirst = language == DsLanguage::Japanese || language == DsLanguage::English;
+    mini_snprintf(text, sizeof(text), language == DsLanguage::German ? "%02d.%02d." : "%02d/%02d",
+        isMonthFirst ? _month : _day, isMonthFirst ? _day : _month);
     _sprites.TextCentered(191, 4, text, _colors.text);
     _sprites.SetSmallText(false);
 
@@ -395,14 +421,18 @@ void DsMenuTopScreen::DrawCalendar()
     int weeks = (firstDay + dayCount + 6) / 7;
 
     char text[12];
-    mini_snprintf(text, sizeof(text), "%02d/%04d", _month, _year);
+    DsLanguage language = GetDsLanguage();
+    if (language == DsLanguage::Japanese)
+        mini_snprintf(text, sizeof(text), "%04d/%02d", _year, _month);
+    else
+        mini_snprintf(text, sizeof(text), language == DsLanguage::German ? "%02d.%04d" : "%02d/%04d", _month, _year);
     DsMenuArt::TallNumbers(_canvas, 156, 35, text, 0x000000);
 
     for (int i = 0; i < 7; i++)
     {
         int x = CALENDAR_X + i * 16;
         _canvas.Fill(x, CALENDAR_Y, 16, 16, i == 0 ? 0xD00000 : i == 6 ? 0x0040C0 : 0x686868);
-        _canvas.TextCentered(x + 9, CALENDAR_Y + 5, sDayNames[i], 0xFFFFFF);
+        _canvas.TextCentered(x + 9, CALENDAR_Y + 5, sDayNames[(u32)language][i], 0xFFFFFF);
         _canvas.Fill(x, CALENDAR_Y + 16, 16, weeks * 16, i == 0 ? 0xF8A0E8 : i == 6 ? 0x80A8F8 : 0xF8F8F8);
     }
     for (int i = 1; i < 7; i++)

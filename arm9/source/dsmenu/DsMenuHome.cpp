@@ -1,6 +1,7 @@
 #include "common.h"
 #include <algorithm>
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 #include "core/StringUtil.h"
 #include "core/mini-printf.h"
@@ -214,7 +215,8 @@ void DsMenuProcess::UpdatePreview()
     if (_pageOpening || _page == Page::Starting || _page == Page::Working)
         return;
     u32 game = _page != Page::Home ? _target : _savesOpen ? _savesGame : GameLibrary::NO_ENTRY;
-    bool isSettings = _page == Page::Settings || _page == Page::Info || _page == Page::UsbDrive;
+    bool isSettings = _page == Page::Settings || _page == Page::Info || _page == Page::UsbDrive ||
+        (_page == Page::Keyboard && _operationToName == Operation::Nickname);
     if (isSettings || !_library ||
         (game != GameLibrary::NO_ENTRY && _library->GetEntry(game).isFolder))
     {
@@ -449,7 +451,7 @@ bool DsMenuProcess::DrawHomeRow(int row)
                 DsMenuArt::FolderIcon(_canvas, TILE_X + 7, TILE_Y + 6);
                 u32 games = _library->CountGamesIn(entry);
                 char text[32];
-                mini_snprintf(text, sizeof(text), "%u %s", games, GetDsText(games == 1 ? DsText::Game : DsText::Games));
+                mini_snprintf(text, sizeof(text), GetDsText(games == 1 ? DsText::GameCount1 : DsText::GameCount), games);
                 DrawTileText(TILE_X, TILE_Y, _library->GetName(entry), text, nullptr, _library->GetEntry(entry).isHidden);
                 DsMenuArt::Arrow(_canvas, TILE_X + 195, TILE_Y + 19, true, 0x888888);
                 break;
@@ -527,7 +529,7 @@ bool DsMenuProcess::DrawSaveRow(int row)
             bool isCompleted = slot == 0 ? data && data->completed : info && info->completed;
             char name[GameSaveInfo::kMaxNameBytes + 24];
             GetSaveName(_savesGame, slot, name, sizeof(name));
-            char dateText[32];
+            char dateText[64];
             bool isLastUsed = GetSaveDate(_savesGame, slot, dateText);
             char number[4] = "★";
             if (slot != 0)
@@ -876,7 +878,7 @@ void DsMenuProcess::GetSaveName(u32 game, u32 slot, char* name, u32 size) const
     else if (slot == 0)
         StringUtil::Copy(name, GetDsText(DsText::MainSave), size);
     else
-        mini_snprintf(name, size, "%s %u", GetDsText(DsText::Save), slot);
+        mini_snprintf(name, size, GetDsText(DsText::SaveNumber), slot);
 }
 
 /// Writes when the game was last started on a save, or why there is no date.
@@ -893,13 +895,9 @@ bool DsMenuProcess::GetSaveDate(u32 game, u32 slot, char* text) const
     text[0] = 0;
     if (strlen(date) == 16)
     {
-        // "YYYY-MM-DD HH:MM" as "DD/MM/YYYY HH:MM"
-        memcpy(text, date + 8, 2);
-        text[2] = '/';
-        memcpy(text + 3, date + 5, 2);
-        text[5] = '/';
-        memcpy(text + 6, date, 4);
-        strcpy(text + 10, date + 10);
+        // it is kept as "YYYY-MM-DD HH:MM"
+        FormatDsDate(text, 11, atoi(date), atoi(date + 5), atoi(date + 8));
+        strcat(text, date + 10);
     }
     else if (!exists)
     {

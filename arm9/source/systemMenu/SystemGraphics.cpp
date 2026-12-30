@@ -42,6 +42,7 @@ u8* SystemGraphics::sLetters = nullptr;
 u8* SystemGraphics::sSounds = nullptr;
 SystemGraphics::Status SystemGraphics::sStatus = Status::Failed;
 u32 SystemGraphics::sVersion = 0;
+u32 SystemGraphics::sColor = 0;
 u8 SystemGraphics::sHeader[FIRMWARE_HEADER_SIZE];
 bool SystemGraphics::sHeaderRead = false;
 
@@ -251,7 +252,7 @@ void SystemGraphics::Unload()
 
 u32 SystemGraphics::GetColor(int shade)
 {
-    u32 color = read16(sPictures - PICTURES_START + COLOR_PALETTES + (PersonalData->theme & 15) * 32 + shade * 2);
+    u32 color = read16(sPictures - PICTURES_START + COLOR_PALETTES + sColor * 32 + shade * 2);
     return ((color & 31) << 19) | ((color & 0x3E0) << 6) | ((color & 0x7C00) >> 7);
 }
 
@@ -277,7 +278,7 @@ void SystemGraphics::Draw(Canvas& canvas, int x, int y, SystemPicture picture, i
         u32 row = palette >= 0 ? palette : attr2 >> 12;
         // the last one is the one of the favorite color
         const u8* colors = sPictures - PICTURES_START +
-            (row == 15 ? COLOR_PALETTES + (PersonalData->theme & 15) * 32 : PALETTES + row * 32);
+            (row == 15 ? COLOR_PALETTES + sColor * 32 : PALETTES + row * 32);
         canvas.Tiles(x + spriteX, y + spriteY, size[0], size[1], tiles + ((attr2 & 0x3FF) + read16(sprite + 8)) * 128,
             (const u16*)colors, attr1 & 0x1000, attr1 & 0x2000, x + width);
     }

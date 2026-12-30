@@ -43,16 +43,26 @@ public:
 
 private:
     enum class Page { Home, Settings, Info, UsbDrive, File, Move, Keyboard, Cheats, Working, Starting };
+    /// @brief The lines of the settings page.
+    enum SettingItem
+    {
+        LAST_GAME_ITEM, APPS_ITEM, FOLDERS_ITEM, HIDDEN_FILES_ITEM, SORT_ITEM, SOUNDS_ITEM, LANGUAGE_ITEM,
+        KEYBOARD_ITEM, NICKNAME_ITEM, COLOR_ITEM, NOTE_ITEM, SETTING_COUNT,
+        /// @brief After the settings.
+        INFO_ITEM = SETTING_COUNT,
+        /// @brief Only with a DSpico.
+        USB_DRIVE_ITEM
+    };
     enum class RowType { Buttons, LastGame, Apps, Folder, Game, Message };
     enum class Question { Restart, PowerOff, Delete, DeleteSave, StopUsbDrive };
-    enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave, DeleteSave };
+    enum class Operation { None, Rename, Move, Delete, NewFolder, RenameSave, DeleteSave, Nickname };
 
     struct Rect
     {
         int x, y, width, height;
     };
 
-    enum class KeyType : u8 { Letter, Space, Erase, Caps, Shift, Cancel, Confirm };
+    enum class KeyType : u8 { Letter, Hiragana, Katakana, Voiced, HalfVoiced, Small, Space, Erase, Caps, Shift, Cancel, Confirm };
 
     /// @brief A key of the keyboard.
     struct Key
@@ -173,10 +183,11 @@ private:
     /// @brief The keys there are now. _item is the selected one.
     Key _keys[MAX_KEYS];
     int _keyCount = 0;
-    /// @brief Which page of keys: letters, letters with accents, or signs.
+    /// @brief Which page of keys: letters, letters with accents, Japanese letters, or signs.
     int _keyTab = 0;
     bool _shift = false;
     bool _caps = false;
+    bool _katakana = false;
     /// @brief The key below the stylus, -1 for none, and for how many frames.
     int _heldKey = -1;
     int _heldFrames = 0;
@@ -383,13 +394,15 @@ private:
     void MoveInList(int count);
     void ShowItem();
     void GoBack();
+    static int GetSettingCount();
     void DrawSettings();
     void ChangeSetting(int direction);
     void CloseSettings();
+    void ReturnToSettings(int item);
 
     void OpenInfo();
     void DrawInfo();
-    void DrawInfoLine(int line, DsText name, const char* text);
+    void DrawInfoLine(int line, const char* name, const char* text);
 
     void OpenUsbDrive();
     void UpdateUsbDrive();
@@ -424,12 +437,15 @@ private:
     void DrawKeyboardButton(const Key& key, bool isOn);
     void DrawKeyboard();
     const char* GetInputExtension() const;
+    DsMenuKeyboard GetKeyboard() const;
+    void DrawKanaKey(const Key& key, u32 color);
     void HandleKeyboardKeys();
     void UpdateHeldKey();
     void HandleKeyboardTap();
     void OpenKeyTab(int tab);
     void PressKey(int index);
     void Type(const char* letter);
+    void ChangeKana(KeyType type);
     void EraseLetter();
     void FinishKeyboard();
     void OpenCheats(u32 game, u32 slot);

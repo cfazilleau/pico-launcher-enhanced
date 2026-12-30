@@ -13,7 +13,11 @@ public:
     DsMenuTopScreen();
 
     void InitVram();
+    /// @brief The preview has to be shown again after it.
     void SetColors(const DsMenuColors& colors);
+    /// @param name "" for the one in the console's settings.
+    void SetUserName(const char* name);
+    const char* GetUserName() const { return _userName; }
     /// @brief Whether to say so when the console's own pictures can't be used.
     void SetSystemMenuNote(bool isShown) { _systemMenuNoteShown = isShown; _drawn = false; }
 

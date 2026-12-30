@@ -11,7 +11,8 @@
 #include "DsMenuProcess.h"
 
 // The page with what is needed to find out why something fails on a console, all on one
-// screen for a photo. Nothing on it says whose console it is: no Wi-Fi address, no name.
+// screen for a photo. It is in English in every language, for whoever has to read it.
+// Nothing on it says whose console it is: no Wi-Fi address, no name.
 
 #define LOG_PATH        "/_pico/launcher.log"
 #define LINE_HEIGHT     11
@@ -70,13 +71,13 @@ void DsMenuProcess::OpenInfo()
     });
 }
 
-void DsMenuProcess::DrawInfoLine(int line, DsText name, const char* text)
+void DsMenuProcess::DrawInfoLine(int line, const char* name, const char* text)
 {
     char fitted[256];
     StringUtil::Copy(fitted, text, sizeof(fitted));
     Canvas::FitText(fitted, sizeof(fitted), 155);
     int y = 31 + line * LINE_HEIGHT;
-    _canvas.Text(20, y, GetDsText(name), DsMenuArt::INK_DIM);
+    _canvas.Text(20, y, name, DsMenuArt::INK_DIM);
     _canvas.Text(82, y, fitted, DsMenuArt::INK);
 }
 
@@ -87,7 +88,7 @@ void DsMenuProcess::DrawInfo()
         "Japanese", "English", "French", "German", "Italian", "Spanish", "Chinese", "Korean"
     };
     static const char* const fileSystems[5] = { "?", "FAT12", "FAT16", "FAT32", "exFAT" };
-    const char* unknown = GetDsText(DsText::InfoUnknown);
+    const char* unknown = "Unknown";
 
     DrawTitle(GetDsText(DsText::Info), GetDsText(DsText::BackHint), "");
     _canvas.Fill(16, 27, 224, 137, 0xFFFFFF);
@@ -96,7 +97,7 @@ void DsMenuProcess::DrawInfo()
     char text[64];
     int line = 0;
     FormatLauncherVersion(text, sizeof(text), true);
-    DrawInfoLine(line++, DsText::InfoLauncher, text);
+    DrawInfoLine(line++, "Launcher", text);
 
     const u8* header = SystemGraphics::GetFirmwareHeader();
     StringUtil::Copy(text, unknown, sizeof(text));
@@ -112,10 +113,10 @@ void DsMenuProcess::DrawInfo()
             default: mini_snprintf(text, sizeof(text), "%s (%02X)", unknown, header[0x1D]); break;
         }
     }
-    DrawInfoLine(line++, DsText::InfoConsole, text);
+    DrawInfoLine(line++, "Console", text);
 
     mini_snprintf(text, sizeof(text), "%s, %s", isDSiMode() ? "DSi" : "DS", languages[PersonalData->language & 7]);
-    DrawInfoLine(line++, DsText::InfoMode, text);
+    DrawInfoLine(line++, "Runs as", text);
 
     // the name, the day it was made, and the checksums of its menu and start code, which a
     // changed firmware like FlashMe has others of
@@ -128,19 +129,19 @@ void DsMenuProcess::DrawInfo()
         mini_snprintf(text, sizeof(text), "%s 20%02X-%02X-%02X %02X%02X %02X%02X", name,
             header[0x1C], header[0x1B], header[0x1A], header[5], header[4], header[7], header[6]);
     }
-    DrawInfoLine(line++, DsText::InfoFirmware, text);
+    DrawInfoLine(line++, "Firmware", text);
 
     SystemGraphics::Status status = SystemGraphics::GetStatus();
-    DsText menu = status == SystemGraphics::Status::Loaded ? DsText::InfoMenuUsed :
-        status == SystemGraphics::Status::NoMenu ? DsText::InfoNone :
-        status == SystemGraphics::Status::OtherVersion ? DsText::InfoMenuOther : DsText::InfoMenuFailed;
-    mini_snprintf(text, sizeof(text), GetDsText(menu), SystemGraphics::GetVersion());
-    DrawInfoLine(line++, DsText::InfoMenu, text);
+    const char* menu = status == SystemGraphics::Status::Loaded ? "%04X, in use" :
+        status == SystemGraphics::Status::NoMenu ? "None" :
+        status == SystemGraphics::Status::OtherVersion ? "%04X, not known" : "%04X, not readable";
+    mini_snprintf(text, sizeof(text), menu, SystemGraphics::GetVersion());
+    DrawInfoLine(line++, "DS menu", text);
 
     // the name in the driver that the card put into the launcher
     memcpy(text, gDldiStub + 0x10, 48);
     text[48] = 0;
-    DrawInfoLine(line++, DsText::InfoCard, text);
+    DrawInfoLine(line++, "Card driver", text);
 
     if (!_infoShown)
         strcpy(text, "...");
@@ -149,21 +150,21 @@ void DsMenuProcess::DrawInfo()
     else
         mini_snprintf(text, sizeof(text), "%u MB, %s, %u B clusters", _infoCardSize / 1024,
             fileSystems[gFatFs.fs_type <= 4 ? gFatFs.fs_type : 0], gFatFs.csize * 512);
-    DrawInfoLine(line++, DsText::InfoSd, text);
+    DrawInfoLine(line++, "SD card", text);
     if (_infoShown && _infoCardSize != 0)
         mini_snprintf(text, sizeof(text), "%u MB", _infoCardFree / 1024);
-    DrawInfoLine(line++, DsText::InfoSdFree, text);
+    DrawInfoLine(line++, "Free space", text);
 
     if (!_infoShown)
         strcpy(text, "...");
     else if (_infoLoaderVersion == 0)
-        StringUtil::Copy(text, GetDsText(DsText::InfoNotFound), sizeof(text));
+        StringUtil::Copy(text, "Not found", sizeof(text));
     else
         mini_snprintf(text, sizeof(text), _infoLoaderIsEnhanced ? "Enhanced, API %u" : "API %u", _infoLoaderVersion);
-    DrawInfoLine(line++, DsText::InfoLoader, text);
+    DrawInfoLine(line++, "Pico Loader", text);
 
     const char* path = pload_getLauncherPath();
-    DrawInfoLine(line++, DsText::InfoBootFile, path[0] ? path : unknown);
+    DrawInfoLine(line++, "Boot file", path[0] ? path : unknown);
 
     u32 games = 0, folders = 0;
     for (u32 i = 0; _library && i < _library->GetCount(); i++)
@@ -174,7 +175,7 @@ void DsMenuProcess::DrawInfo()
             games++;
     }
     mini_snprintf(text, sizeof(text), "%u, and %u folders", games, folders);
-    DrawInfoLine(line++, DsText::InfoGames, text);
+    DrawInfoLine(line++, "Games", text);
 
-    DrawInfoLine(line++, DsText::InfoError, !_infoShown ? "..." : _infoError[0] ? _infoError : GetDsText(DsText::InfoNone));
+    DrawInfoLine(line++, "Last error", !_infoShown ? "..." : _infoError[0] ? _infoError : "None");
 }

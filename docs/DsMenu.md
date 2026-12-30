@@ -1,5 +1,5 @@
 # The DS menu
-The launcher starts with a home screen that looks and moves like the menu of a DS Lite. It is in English only.
+The launcher starts with a home screen that looks and moves like the menu of a DS Lite. It follows the language, the name and the color in the console's settings, and all three can be [chosen in the launcher](#language-name-and-color) instead.
 
 ## The home screen
 The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom, and at the top once it has scrolled:
@@ -62,7 +62,7 @@ Y on a game or folder in the list opens a menu to rename, move or delete a game 
 - Only empty folders can be deleted.
 - The launcher and the `_pico` folder can't be changed.
 
-The keyboard is the one of the console's own menu: A types, B erases, Y goes to the next page of keys, with accents or signs, and START goes to Confirm. The pages with Japanese letters and small faces are left out. Signs that a file name can't have are turned down.
+The keyboard is the one of the console's own menu: A types, B erases, Y goes to the next page of keys, with accents, Japanese letters or signs, and START goes to Confirm. On the page with Japanese letters, the keys on the left choose hiragana or katakana, and change the letter that was typed last: か to が, は to ぱ or つ to っ, and back. There is no conversion to kanji. The page with small faces is left out. Signs that a file name can't have are turned down.
 
 ## Settings
 They are kept in `/_pico/settings.json`, under `dsMenu`:
@@ -76,12 +76,23 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Hidden files | `hiddenFiles` | `false` (default), `true`. Hidden are files with the hidden attribute and names that start with `.` or `_` |
 | Sort by | `sort` | `name` (default), `recent` |
 | Sounds | `sounds` | `true` (default), `false` |
+| Language | `language` | `console` (default), `ja`, `en`, `fr`, `de`, `it`, `es` |
+| Keyboard | `keyboard` | `auto` (default), `qwerty`, `azerty`, `qwertz`, `kana` |
+| Nickname | `nickname` | Up to 10 letters, or empty for the console's (default) |
+| Color | `color` | `-1` for the console's (default), or `0` to `15` in the order of the console's settings: gray, brown, red, pink, orange, yellow, light green, green, dark green, sea green, light blue, blue, dark blue, dark purple, violet, magenta |
 | Console message | `consoleMessage` | `true` (default), `false` to hide the text on the top screen that says why the [console's own pictures](#the-pictures-letters-and-sounds) aren't used |
+
+### Language, name and color
+They only count for this launcher. PictoChat, Download Play and the games still use what is in the console's settings, which are never changed.
+
+- The languages are the six of a DS Lite. A console from China or Korea, with a language of its own, gets English. The names of the days, the order of dates and the titles of games follow the language too, as they do in the console's menu.
+- The console has no setting for its keyboard: it is QWERTY in every language. "Automatic" here is AZERTY for French, QWERTZ for German, the page with Japanese letters for Japanese, and QWERTY for the others. The other pages of keys can be reached with every layout.
+- To go back to the name of the console, erase the nickname and confirm.
 
 The browser of Pico Launcher, with its themes, background music, statistics and filters, isn't part of this launcher.
 
 ## Info
-Below the settings, "Info" opens a page with what helps to find out why something fails on a console. It fits on one screen, so a photo of it is enough for a report.
+Below the settings, "Info" opens a page with what helps to find out why something fails on a console. It fits on one screen, so a photo of it is enough for a report, and its lines are in English in every language.
 
 | Line | What it says |
 |---|---|
@@ -122,4 +133,4 @@ The card makes no difference, since all of this comes from the console: any card
 
 The sounds of the menu are notes and very short samples. The launcher plays each of the ten it uses into memory once, when it starts. One of them is the tick of the clock, which the beeps don't have.
 
-The letters of that font are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it.
+The letters of that font are [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), 10 pixels, under the SIL Open Font License (see `licenses/FusionPixel.txt`). `tools/make_dsmenu_font.py` makes `arm9/source/dsmenu/DsMenuFontData.cpp` from it. Of the kanji there are only those in the launcher's own texts, so it has to run again when a translation gets a new one.

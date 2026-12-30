@@ -9,11 +9,6 @@
 #include "picoLoaderBootstrap.h"
 #include "DsMenuProcess.h"
 
-#define SETTING_COUNT   7
-/// After the settings.
-#define INFO_ITEM       SETTING_COUNT
-/// Only with a DSpico.
-#define USB_DRIVE_ITEM  (SETTING_COUNT + 1)
 #define FILE_MENU_COUNT 6
 #define FOOTER_Y        168
 
@@ -21,7 +16,7 @@
 /// one more letter for the extension.
 #define MAX_MOVED_PATH  (255 - 7)
 
-static int GetSettingCount()
+int DsMenuProcess::GetSettingCount()
 {
     return usbDrive_isSupported() ? USB_DRIVE_ITEM + 1 : INFO_ITEM + 1;
 }
@@ -243,10 +238,7 @@ void DsMenuProcess::GoBack()
     }
     else if (_page == Page::Info)
     {
-        OpenPage(Page::Settings);
-        _item = INFO_ITEM;
-        _itemScroll = INFO_ITEM - LIST_ROWS + 1;
-        _previewOutdated = true;
+        ReturnToSettings(INFO_ITEM);
     }
     else if (_page == Page::UsbDrive)
     {
@@ -257,6 +249,10 @@ void DsMenuProcess::GoBack()
             OpenQuestion(Question::StopUsbDrive);
         else
             usbDrive_stop();
+    }
+    else if (_page == Page::Keyboard && _operationToName == Operation::Nickname)
+    {
+        ReturnToSettings(NICKNAME_ITEM);
     }
     else if (_page == Page::Move || _page == Page::Keyboard)
     {
@@ -382,28 +378,54 @@ void DsMenuProcess::DrawSettings()
     static const DsText names[SETTING_COUNT] =
     {
         DsText::LastGame, DsText::AppsPosition, DsText::Folders, DsText::HiddenFiles, DsText::SortBy, DsText::Sounds,
-        DsText::ConsoleMessage
+        DsText::Language, DsText::Keyboard, DsText::Nickname, DsText::Color, DsText::ConsoleMessage
     };
+    // each in its own language, to find the way back
+    static const char* const languages[] =
+        { nullptr, "日本語", "English", "Français", "Deutsch", "Italiano", "Español" };
+    static const char* const keyboards[] = { nullptr, "QWERTY", "AZERTY", "QWERTZ", "かな" };
     static const DsText positions[] = { DsText::Top, DsText::Bottom, DsText::Hidden };
-    const DsText values[SETTING_COUNT] =
+    const char* const values[SETTING_COUNT] =
     {
-        _settings.showLastGame ? DsText::Shown : DsText::Hidden,
-        positions[(u32)_settings.appsPosition],
-        _settings.showFolders ? DsText::Browse : DsText::OneList,
-        _settings.showHiddenFiles ? DsText::Shown : DsText::Hidden,
-        _settings.sort == DsMenuSort::Recent ? DsText::Recent : DsText::Name,
-        _settings.sounds ? DsText::On : DsText::Off,
-        _settings.showSystemMenuNote ? DsText::Shown : DsText::Hidden
+        GetDsText(_settings.showLastGame ? DsText::Shown : DsText::Hidden),
+        GetDsText(positions[(u32)_settings.appsPosition]),
+        GetDsText(_settings.showFolders ? DsText::Browse : DsText::OneList),
+        GetDsText(_settings.showHiddenFiles ? DsText::Shown : DsText::Hidden),
+        GetDsText(_settings.sort == DsMenuSort::Recent ? DsText::Recent : DsText::Name),
+        GetDsText(_settings.sounds ? DsText::On : DsText::Off),
+        _settings.language == DsMenuLanguage::Console ? GetDsText(DsText::FromConsole) : languages[(u32)_settings.language],
+        _settings.keyboard == DsMenuKeyboard::Automatic ? GetDsText(DsText::Automatic) : keyboards[(u32)_settings.keyboard],
+        _settings.nickname.GetString()[0] ? _settings.nickname.GetString() : GetDsText(DsText::FromConsole),
+        GetDsText(DsText::FromConsole),
+        GetDsText(_settings.showSystemMenuNote ? DsText::Shown : DsText::Hidden)
     };
     DrawTitle(GetDsText(DsText::Settings), GetDsText(DsText::BackHint), GetDsText(DsText::ChangeHint));
+    // yellow, light green and the like can't be read on the light rows
+    u32 color = _colors.dark;
+    int brightness = (((color >> 16) & 255) * 3 + ((color >> 8) & 255) * 6 + (color & 255)) / 10;
+    if (brightness > 120)
+        color = Canvas::Mix(color, 0, brightness - 100, brightness);
     for (int i = 0; i < SETTING_COUNT; i++)
     {
         int y;
         if (!DrawListRow(i, y))
             continue;
         _canvas.Text(24, y + 8, GetDsText(names[i]), DsMenuArt::INK);
-        DsMenuArt::Arrow(_canvas, 149, y + 7, false, 0x888888);
-        _canvas.TextCentered(192, y + 8, GetDsText(values[i]), _colors.dark);
+        // the name is typed on another page
+        if (i != NICKNAME_ITEM)
+            DsMenuArt::Arrow(_canvas, 149, y + 7, false, 0x888888);
+        if (i == COLOR_ITEM && _settings.color >= 0)
+        {
+            _canvas.Box(172, y + 5, 40, 12, 0x606060);
+            _canvas.Fill(173, y + 6, 38, 10, _colors.dark);
+        }
+        else
+        {
+            char text[64];
+            StringUtil::Copy(text, values[i], sizeof(text));
+            Canvas::FitText(text, sizeof(text), 72);
+            _canvas.TextCentered(192, y + 8, text, color);
+        }
         DsMenuArt::Arrow(_canvas, 230, y + 7, true, 0x888888);
     }
     int y;
@@ -434,31 +456,60 @@ void DsMenuProcess::ChangeSetting(int direction)
             OpenUsbDrive();
         return;
     }
+    if (_item == NICKNAME_ITEM)
+    {
+        if (direction > 0)
+        {
+            PlaySound(DsMenuSound::Open);
+            OpenKeyboard(Operation::Nickname);
+        }
+        return;
+    }
     switch (_item)
     {
-        case 0:
+        case LAST_GAME_ITEM:
             _settings.showLastGame = !_settings.showLastGame;
             break;
-        case 1:
+        case APPS_ITEM:
         {
             const int count = (int)DsMenuAppsPosition::Count;
             _settings.appsPosition = (DsMenuAppsPosition)(((int)_settings.appsPosition + count + direction) % count);
             break;
         }
-        case 2:
+        case FOLDERS_ITEM:
             _settings.showFolders = !_settings.showFolders;
             break;
-        case 3:
+        case HIDDEN_FILES_ITEM:
             _settings.showHiddenFiles = !_settings.showHiddenFiles;
             _hiddenFilesChanged = !_hiddenFilesChanged;
             break;
-        case 4:
+        case SORT_ITEM:
             _settings.sort = _settings.sort == DsMenuSort::Name ? DsMenuSort::Recent : DsMenuSort::Name;
             break;
-        case 5:
+        case SOUNDS_ITEM:
             _settings.sounds = !_settings.sounds;
             break;
-        case 6:
+        case LANGUAGE_ITEM:
+        {
+            const int count = (int)DsMenuLanguage::Count;
+            _settings.language = (DsMenuLanguage)(((int)_settings.language + count + direction) % count);
+            ApplyLook();
+            // the titles of the games follow it
+            _tileCache.Clear();
+            break;
+        }
+        case KEYBOARD_ITEM:
+        {
+            const int count = (int)DsMenuKeyboard::Count;
+            _settings.keyboard = (DsMenuKeyboard)(((int)_settings.keyboard + count + direction) % count);
+            break;
+        }
+        case COLOR_ITEM:
+            // 16 colors, and the one of the console before them
+            _settings.color = (_settings.color + 1 + 17 + direction) % 17 - 1;
+            ApplyLook();
+            break;
+        case NOTE_ITEM:
             _settings.showSystemMenuNote = !_settings.showSystemMenuNote;
             _topScreen.SetSystemMenuNote(_settings.showSystemMenuNote);
             break;
@@ -466,6 +517,15 @@ void DsMenuProcess::ChangeSetting(int direction)
     _settingsChanged = true;
     _pageChanged = true;
     PlaySound(direction < 0 ? DsMenuSound::Down : DsMenuSound::Up);
+}
+
+/// Back from a page that one of the settings opened.
+void DsMenuProcess::ReturnToSettings(int item)
+{
+    OpenPage(Page::Settings);
+    _item = item;
+    _itemScroll = std::max(0, item - LIST_ROWS + 1);
+    _previewOutdated = true;
 }
 
 void DsMenuProcess::CloseSettings()
@@ -544,9 +604,9 @@ void DsMenuProcess::DrawFileMenu()
         _canvas.Text(24, 45, text, DsMenuArt::INK_DIM);
         int count = isGame ? __builtin_popcount(entry.saveSlots) : _library->CountGamesIn(_target);
         if (isGame)
-            mini_snprintf(text, sizeof(text), count == 1 ? "%d %s" : "%d %ss", count, GetDsText(DsText::Save));
+            mini_snprintf(text, sizeof(text), GetDsText(count == 1 ? DsText::SaveCount1 : DsText::SaveCount), count);
         else
-            mini_snprintf(text, sizeof(text), "%d %s", count, GetDsText(count == 1 ? DsText::Game : DsText::Games));
+            mini_snprintf(text, sizeof(text), GetDsText(count == 1 ? DsText::GameCount1 : DsText::GameCount), count);
         _canvas.TextRight(232, 45, text, DsMenuArt::INK_DIM);
 
         data = isGame ? _gameDataService.GetEntry(_library->GetName(_target)) : nullptr;
