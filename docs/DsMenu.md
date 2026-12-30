@@ -1,5 +1,5 @@
 # The DS menu
-The launcher starts with a home screen that looks and moves like the menu of a DS Lite. It is in English only, and takes the place of the browser with [layouts and themes](/docs/Usage.md), whose code is still in the repository but not in the launcher.
+The launcher starts with a home screen that looks and moves like the menu of a DS Lite. It is in English only.
 
 ## The home screen
 The top screen has the status bar, the clock and the calendar. The touch screen is one long page that scrolls and fades out at the bottom, and at the top once it has scrolled:
@@ -77,7 +77,7 @@ They are kept in `/_pico/settings.json`, under `dsMenu`:
 | Sort by | `sort` | `name` (default), `recent` |
 | Sounds | `sounds` | `true` (default), `false` |
 
-Themes, background music, statistics and the filters were part of the browser and aren't in the DS menu.
+The browser of Pico Launcher, with its themes, background music, statistics and filters, isn't part of this launcher.
 
 ## Connect to a PC
 With a DSpico, the last line of the settings shows the SD card to a PC as a USB drive. Plug a cable into the DSpico's USB port and the card turns up like any memory stick. It is USB full speed, so at most about 1 MB per second: fine for a few games, slow for a whole card.

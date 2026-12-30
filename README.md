@@ -4,56 +4,27 @@
 [![Downloads](https://img.shields.io/github/downloads/rasalopa/pico-launcher-enhanced/total?label=downloads)](../../releases)
 [![License](https://img.shields.io/github/license/rasalopa/pico-launcher-enhanced)](LICENSE.txt)
 
-A feature fork of [Pico Launcher](https://github.com/LNH-team/pico-launcher) by the LNH team, adding library features inspired by modern consoles, like favorites, play stats and recently played, while staying fully compatible with stock SD cards. It is a drop-in `_picoboot.nds` replacement, and all upstream features remain intact.
-
-![The statistics panel: the folder's game count, totals, the most launched games and the last one played](docs/images/enhanced/Statistics.png)
-![The menu, with Mario Kart DS and its star, heart and check on the top screen: recently played, favorites, statistics, delete game, a new save for that game and the two filters](docs/images/enhanced/Menu.png)
-![The about sheet: Pico Launcher by the LNH team, Enhanced by rasalopa, where the build came from, and a cheat sheet of the controls](docs/images/enhanced/About.png)
-
-*Taken on the console with the launcher's own screenshot key (hold START).*
+A launcher for the DSpico and other flashcarts with a home screen that looks and moves like the menu of a DS Lite. It is a fork of [Pico Launcher Enhanced](https://github.com/rasalopa/pico-launcher-enhanced) by rasalopa, which is a fork of [Pico Launcher](https://github.com/LNH-team/pico-launcher) by the LNH team. It isn't meant to replace them: their browser, with its layouts, themes and panels, isn't part of this launcher.
 
 ## Features
 
-Everything upstream Pico Launcher offers (display modes, [custom icons, banners & covers](docs/Customization.md) for games *and folders*, [themes](docs/Themes.md), [cheats](docs/Cheats.md), [file associations](docs/FileAssociations.md); see [Usage](docs/Usage.md)), plus:
+- **The menu of the DS**: the last game, PictoChat, DS Download Play and every game on the card on one scrolling page. See [The DS menu](docs/DsMenu.md)
+- **Saves**: up to nine extra saves for each DS game, with names, dates and marks of their own
+- **Cheats** from `usrcheat.dat`, turned on for each save; see [Cheats](docs/Cheats.md)
+- **File menu**: rename, move and delete games and folders with everything that belongs to them, on the keyboard of the DS
+- **Favorites and completed marks** for games and saves
+- **The SD card as a USB drive** with a DSpico
+- **ROMs run by an emulator** through [file associations](docs/FileAssociations.md), and [custom icons and banners](docs/Customization.md)
+- **Go back to the launcher from inside a game** (optional), with Pico Loader Enhanced; see [Installation](#optional-the-in-game-exit)
 
-- **A home screen like the menu of the DS**: the last game, PictoChat, DS Download Play and every game on the card on one scrolling page, with saves to the right, cheats on X, and a file menu with renaming and moving on Y; the original browser is one setting away. See [The DS menu](docs/DsMenu.md)
-- **Go back to the launcher from inside a game** (optional): with Pico Loader Enhanced, the second zip in the release, hold L + R + Right + Select for a moment in a DS game, or the keys you set as `exitCombo` in `settings.json`; see [Installation](#optional-the-in-game-exit)
-- **A menu instead of a row of icons**: the app bar keeps back and display settings and gains a three-dot button; recently played, favorites, statistics, deletion, a new save for the highlighted DS game and the two filters live in the sheet it opens, each with its name
-- **About sheet**: from the menu's title row: who made what, the exact build and the repository it came from, and a cheat sheet of the controls that have no button
-- **Jump by initial**: press L or R to jump to the next initial letter in a folder sorted by name; the letter you land on shows for a moment at the bottom of the touch screen
-- **Game count** of the current folder, at the top of the statistics panel
-- **Random game launch** with SELECT + A
-- **Favorites**: press X on a game; a heart shows on the top screen
-- **Completed games**: hold X on a game; a green check shows on the top screen
-- **Favorites and completed filters** in the menu: Only favorites, and Completed, which hides completed games or shows only them; red or green while on, applied when the menu closes
-- **Favorites panel**: every favorite across all folders, from the menu; tapping one jumps to it
-- **Recently played panel**: from the menu; tapping an entry jumps to the game
-- **Statistics panel**: totals, most-played games and the launcher version, from the menu
-- **Screenshots**: hold START for about half a second to save both screens to `/_pico/screenshots`
-- **Per-game launch tracking**: launch count and last-played date, kept per game; the recently played panel shows each game's date, and the statistics panel the counts of the three most launched games; can be switched off in `settings.json`
-- **Play time** counted while you play, with Pico Loader Enhanced and its in-game exit: per game in the favorites and statistics panels, and the total in statistics
-- **Game deletion**: from the menu, with confirmation; removes the ROM and, for a DS or GBA game, its save; a DS game's extra saves go too
-- **ROMs run by an emulator count as games**: GB, SNES or any ROM opened through a file association can be marked, deleted and picked at random; see [FileAssociations.md](docs/FileAssociations.md)
-- **Theme deletion**: from the theme selector, with confirmation; the theme in use and the two that come with the launcher are kept
-- **A saves folder**: set `"saveLocation": "saves"` in `settings.json` and DS saves live in a `saves` folder next to the games, the layout TWiLight Menu++ uses, so both launchers can share one card; see [Usage.md](docs/Usage.md#settings)
-- **Save slots** for DS games: up to nine extra saves per game, `.sav1` to `.sav9` as TWiLight Menu++ names them; A on a game that has any lets you pick the one to play, with the day each was last played and the name given in PicoDex, and New save in the menu starts the game on a new one; see [Save slots](docs/Enhanced.md#save-slots)
-- **Language per game** with Pico Loader Enhanced: Language in the menu starts the highlighted DS game in another language of its region; see [Game language](docs/Enhanced.md#game-language)
-- **Brightness control**: set the DS Lite's backlight level from display settings
-- **Hide empty folders**: optional; folders with nothing playable inside are left out of the listing
-- **Cheats list that reads better**: the list wraps around at both ends, and X turns every cheat off at once
-- **Game markers on the top screen**: a gold star for the most launched game, a heart for a favorite and a check for a completed one, above the game's icon; a [custom theme](docs/Themes.md) can move or hide them
-- **Per-folder background music**: drop a `bgm.bcstm` inside a folder
-- **Time-of-day theme backgrounds**: optional night variants shown from 20:00 to 6:59
-- **Per-file game data**: favorites, completed marks and play stats belong to the ROM file, so two copies of a game never share them
-
-See [Enhanced features](docs/Enhanced.md) for details on each feature.
+See [Usage](docs/Usage.md) for the settings file and [Enhanced features](docs/Enhanced.md) for launch tracking, exit keys and where the data is kept.
 
 ## Installation
 
 1. Download `Pico_Launcher_Enhanced.zip` from the [latest release](../../releases/latest).
 2. Take `LAUNCHER.nds` out of it, rename it to `_picoboot.nds` and place it in the root of your SD card, replacing the existing one.
 
-No other changes to your SD card are needed: themes, covers and the `_pico` folder from a stock setup keep working as-is.
+No other changes to your SD card are needed: the `_pico` folder from a stock setup keeps working as-is.
 
 > [!NOTE]
 > To use Pico Launcher, the Pico Loader files (`aplist.bin`, `patchlist.bin`, `savelist.bin`, `picoLoader7.bin` and `picoLoader9.bin`) must also be present in the `/_pico` folder on your SD card.
@@ -85,29 +56,11 @@ The launcher can be found in the root directory under the name `LAUNCHER.nds`.
 
 2. Copy `LAUNCHER.nds` to your SD card.
     - If you are using DSpico, rename to `_picoboot.nds` and place it in the root of your SD card.
-3. Copy the `_pico` pico folder to the root of your SD card.
 
 For DSpico the final directory structure will look like this:
 ```
 .
 ├── _pico
-│   ├── themes
-│   │   ├── material
-│   │   │   └── theme.json
-│   │   └── raspberry
-│   │       ├── bannerListCell.bin
-│   │       ├── bannerListCellPltt.bin
-│   │       ├── bannerListCellSelected.bin
-│   │       ├── bannerListCellSelectedPltt.bin
-│   │       ├── bottombg.bin
-│   │       ├── gridcell.bin
-│   │       ├── gridcellPltt.bin
-│   │       ├── gridcellSelected.bin
-│   │       ├── gridcellSelectedPltt.bin
-│   │       ├── scrim.bin
-│   │       ├── scrimPltt.bin
-│   │       ├── theme.json
-│   │       └── topbg.bin
 │   ├── aplist.bin
 │   ├── savelist.bin
 │   ├── picoLoader7.bin
@@ -118,7 +71,7 @@ Note: If you want to play DSiWare on the DSpico, additional files are required. 
 
 ## Extra tools
 
-The [`tools/`](tools/) directory contains desktop helper scripts for preparing SD card content: cover art converters and fetchers, banner and icon generators, and night background makers. See [Tools](docs/Tools.md).
+The [`tools/`](tools/) directory contains desktop helper scripts for preparing SD card content: cover art converters and fetchers, and banner and icon generators. See [Tools](docs/Tools.md).
 
 ## Data formats
 
@@ -128,7 +81,20 @@ The fork stores per-game data (favorites, launch counts, play time) in `/_pico/g
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Every change the fork makes on top of upstream is mapped in [The fork against upstream](docs/Upstream.md), with its commits and the upstream files it touches, so any of it can be taken on its own.
+What Pico Launcher Enhanced changed on top of upstream is mapped in [The fork against upstream](docs/Upstream.md).
+
+### Taking over changes from Pico Launcher Enhanced
+
+The code shared with it is kept as it is where possible, so its fixes can be merged:
+
+```sh
+git fetch https://github.com/rasalopa/pico-launcher-enhanced enhanced
+git merge FETCH_HEAD
+# changes to files of the browser, which aren't here
+git status --porcelain | sed -n 's/^DU //p' | xargs -r -d '\n' git rm -q --
+```
+
+What is left are real conflicts. New files that only the browser uses can be deleted.
 
 ## License
 

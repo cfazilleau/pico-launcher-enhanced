@@ -24,13 +24,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           path: |
-            _pico/
             LAUNCHER.nds
           name: Pico_Launcher
       - name: Package for release
         run: |
           mkdir Pico_Launcher
-          cp -r _pico/ LAUNCHER.nds Pico_Launcher
+          cp LAUNCHER.nds Pico_Launcher
           cd Pico_Launcher && zip -r $PWD.zip *
       - name: Release
         uses: softprops/action-gh-release@v2
